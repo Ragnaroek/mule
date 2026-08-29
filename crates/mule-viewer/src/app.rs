@@ -51,7 +51,7 @@ impl MuleApp {
         #[cfg(feature = "debug")]
         let binary_view_open = {
             let debug_bytes = include_bytes!("../debug/debug_rom.gb");
-            let gb_binary = mule_gb::load(debug_bytes).expect("debug gb file binary parse");
+            let gb_binary = mule_gb::parse(debug_bytes).expect("debug gb file binary parse");
             Some(BinaryViewOpen {
                 file_name: "debug_rom.gb".to_string(),
                 view: Box::new(GBViewWidget::new(gb_binary)),

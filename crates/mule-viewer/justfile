@@ -1,8 +1,8 @@
 run:
-    trunk serve --features web,debug
+    trunk serve -p 9000 --features web,debug
 
 run-no-debug:
-    trunk serve --features web
+    trunk serve -p 9000 --features web
 
 build:
     trunk build --release --features web

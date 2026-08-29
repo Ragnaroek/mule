@@ -9,14 +9,37 @@ pub struct ElfViewWidget {
     binary: ElfBinary,
 
     tile_header: TileWidget,
+    tiles_program_headers: Vec<TileWidget>,
+    tiles_section_headers: Vec<TileWidget>,
 }
 
 impl ElfViewWidget {
     pub fn new(binary: ElfBinary) -> ElfViewWidget {
+        let mut tiles_program_headers = Vec::with_capacity(binary.program_header_table.len());
+        for prog_header in &binary.program_header_table {
+            tiles_program_headers.push(TileWidget::new(format!(
+                "Program Header @0x{:x}",
+                prog_header.virtual_address
+            )));
+        }
+
+        let mut tiles_section_headers = Vec::with_capacity(binary.section_header_table.len());
+        for sec_header in &binary.section_header_table {
+            let title_name = if sec_header.name.is_empty() {
+                &format!("{:?}", sec_header.s_type)
+            } else {
+                &sec_header.name
+            };
+
+            tiles_section_headers.push(TileWidget::new(format!("Section Header {}", title_name)));
+        }
+
         ElfViewWidget {
             binary,
 
             tile_header: TileWidget::new("Header".to_string()),
+            tiles_program_headers,
+            tiles_section_headers,
         }
     }
 }
@@ -38,6 +61,25 @@ impl BinaryViewWidget for ElfViewWidget {
                         self.binary.section_header_table.len()
                     ));
                 });
+                ui.add_space(SIDE_SEG_MARGIN as f32);
+
+                for i in 0..self.binary.program_header_table.len() {
+                    let prog_header_tile = &self.tiles_program_headers[i];
+                    let prog_header = &self.binary.program_header_table[i];
+                    prog_header_tile.show(ui, |ui| {
+                        ui.label(&format!("type: {:?}", prog_header.p_type));
+                    });
+                    ui.add_space(SIDE_SEG_MARGIN as f32);
+                }
+
+                for i in 0..self.binary.section_header_table.len() {
+                    let sec_header_tile = &self.tiles_section_headers[i];
+                    let sec_header = &self.binary.section_header_table[i];
+                    sec_header_tile.show(ui, |ui| {
+                        ui.label(&format!("type: {:?}", sec_header.s_type));
+                    });
+                    ui.add_space(SIDE_SEG_MARGIN as f32);
+                }
             });
 
         egui::CentralPanel::default().show(ui, |ui| {});

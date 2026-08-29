@@ -77,17 +77,17 @@ pub struct Identification {
 
 #[derive(Serialize)]
 pub struct ProgramHeader {
-    p_type: SegmentType,
-    flags: u32,
-    offset: u64,
-    virtual_address: u64,
-    physical_address: u64,
-    file_size: u64,
-    mem_size: u64,
-    align: u64,
+    pub p_type: SegmentType,
+    pub flags: u32,
+    pub offset: u64,
+    pub virtual_address: u64,
+    pub physical_address: u64,
+    pub file_size: u64,
+    pub mem_size: u64,
+    pub align: u64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 pub enum SegmentType {
     Null,
     Load,
@@ -122,20 +122,20 @@ pub enum SectionFlag {
 
 #[derive(Serialize)]
 pub struct SectionHeader {
-    name_index: u32,
-    name: String,
-    s_type: SectionType,
-    flags: Vec<SectionFlag>,
-    virtual_address: u64,
-    offset: u64,
-    size: u64,
-    link: u32,
-    info: u32,
-    address_align: u64,
-    entry_size: u64,
+    pub name_index: u32,
+    pub name: String,
+    pub s_type: SectionType,
+    pub flags: Vec<SectionFlag>,
+    pub virtual_address: u64,
+    pub offset: u64,
+    pub size: u64,
+    pub link: u32,
+    pub info: u32,
+    pub address_align: u64,
+    pub entry_size: u64,
 }
 
-#[derive(Serialize, PartialEq)]
+#[derive(Serialize, PartialEq, Debug)]
 pub enum SectionType {
     Null,
     ProgBits,
