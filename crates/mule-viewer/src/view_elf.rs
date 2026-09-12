@@ -54,35 +54,37 @@ impl BinaryViewWidget for ElfViewWidget {
             .default_size(300.0)
             .frame(Frame::new().inner_margin(Margin::same(SIDE_SEG_MARGIN)))
             .show(ui, |ui| {
-                self.tile_header.show(ui, |ui| {
-                    ui.label(&format!(
-                        "Program headers: {}",
-                        self.binary.program_header_table.len()
-                    ));
-                    ui.label(&format!(
-                        "Sections: {}",
-                        self.binary.section_header_table.len()
-                    ));
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    self.tile_header.show(ui, |ui| {
+                        ui.label(&format!(
+                            "Program headers: {}",
+                            self.binary.program_header_table.len()
+                        ));
+                        ui.label(&format!(
+                            "Sections: {}",
+                            self.binary.section_header_table.len()
+                        ));
+                    });
+                    ui.add_space(SIDE_SEG_MARGIN as f32);
+
+                    for i in 0..self.binary.program_header_table.len() {
+                        let prog_header_tile = &self.tiles_program_headers[i];
+                        let prog_header = &self.binary.program_header_table[i];
+                        prog_header_tile.show(ui, |ui| {
+                            ui.label(&format!("type: {:?}", prog_header.p_type));
+                        });
+                        ui.add_space(SIDE_SEG_MARGIN as f32);
+                    }
+
+                    for i in 0..self.binary.section_header_table.len() {
+                        let sec_header_tile = &self.tiles_section_headers[i];
+                        let sec_header = &self.binary.section_header_table[i];
+                        sec_header_tile.show(ui, |ui| {
+                            ui.label(&format!("type: {:?}", sec_header.s_type));
+                        });
+                        ui.add_space(SIDE_SEG_MARGIN as f32);
+                    }
                 });
-                ui.add_space(SIDE_SEG_MARGIN as f32);
-
-                for i in 0..self.binary.program_header_table.len() {
-                    let prog_header_tile = &self.tiles_program_headers[i];
-                    let prog_header = &self.binary.program_header_table[i];
-                    prog_header_tile.show(ui, |ui| {
-                        ui.label(&format!("type: {:?}", prog_header.p_type));
-                    });
-                    ui.add_space(SIDE_SEG_MARGIN as f32);
-                }
-
-                for i in 0..self.binary.section_header_table.len() {
-                    let sec_header_tile = &self.tiles_section_headers[i];
-                    let sec_header = &self.binary.section_header_table[i];
-                    sec_header_tile.show(ui, |ui| {
-                        ui.label(&format!("type: {:?}", sec_header.s_type));
-                    });
-                    ui.add_space(SIDE_SEG_MARGIN as f32);
-                }
             });
 
         egui::CentralPanel::default().show(ui, |ui| {});
