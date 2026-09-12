@@ -11,6 +11,15 @@ pub struct ElfViewWidget {
     tile_header: TileWidget,
     tiles_program_headers: Vec<TileWidget>,
     tiles_section_headers: Vec<TileWidget>,
+
+    selected: ElfSelected,
+}
+
+#[derive(PartialEq)]
+enum ElfSelected {
+    Header,
+    ProgramHeader(usize),
+    SectionHeader(usize),
 }
 
 impl ElfViewWidget {
@@ -43,6 +52,8 @@ impl ElfViewWidget {
             tile_header: TileWidget::new("h".to_string(), "Header".to_string()),
             tiles_program_headers,
             tiles_section_headers,
+
+            selected: ElfSelected::Header,
         }
     }
 }
@@ -55,33 +66,55 @@ impl BinaryViewWidget for ElfViewWidget {
             .frame(Frame::new().inner_margin(Margin::same(SIDE_SEG_MARGIN)))
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    self.tile_header.show(ui, |ui| {
-                        ui.label(&format!(
-                            "Program headers: {}",
-                            self.binary.program_header_table.len()
-                        ));
-                        ui.label(&format!(
-                            "Sections: {}",
-                            self.binary.section_header_table.len()
-                        ));
-                    });
+                    if self
+                        .tile_header
+                        .show(ui, |ui| {
+                            ui.label(&format!(
+                                "Program headers: {}",
+                                self.binary.program_header_table.len()
+                            ));
+                            ui.label(&format!(
+                                "Sections: {}",
+                                self.binary.section_header_table.len()
+                            ));
+                        })
+                        .clicked()
+                    {
+                        self.selected = ElfSelected::Header;
+                    }
+                    self.tile_header
+                        .set_selected(self.selected == ElfSelected::Header);
                     ui.add_space(SIDE_SEG_MARGIN as f32);
 
                     for i in 0..self.binary.program_header_table.len() {
-                        let prog_header_tile = &self.tiles_program_headers[i];
+                        let prog_header_tile = &mut self.tiles_program_headers[i];
                         let prog_header = &self.binary.program_header_table[i];
-                        prog_header_tile.show(ui, |ui| {
-                            ui.label(&format!("type: {:?}", prog_header.p_type));
-                        });
+                        if prog_header_tile
+                            .show(ui, |ui| {
+                                ui.label(&format!("type: {:?}", prog_header.p_type));
+                            })
+                            .clicked()
+                        {
+                            self.selected = ElfSelected::ProgramHeader(i);
+                        }
+                        prog_header_tile
+                            .set_selected(self.selected == ElfSelected::ProgramHeader(i));
                         ui.add_space(SIDE_SEG_MARGIN as f32);
                     }
 
                     for i in 0..self.binary.section_header_table.len() {
-                        let sec_header_tile = &self.tiles_section_headers[i];
+                        let sec_header_tile = &mut self.tiles_section_headers[i];
                         let sec_header = &self.binary.section_header_table[i];
-                        sec_header_tile.show(ui, |ui| {
-                            ui.label(&format!("type: {:?}", sec_header.s_type));
-                        });
+                        if sec_header_tile
+                            .show(ui, |ui| {
+                                ui.label(&format!("type: {:?}", sec_header.s_type));
+                            })
+                            .clicked()
+                        {
+                            self.selected = ElfSelected::SectionHeader(i);
+                        }
+                        sec_header_tile
+                            .set_selected(self.selected == ElfSelected::SectionHeader(i));
                         ui.add_space(SIDE_SEG_MARGIN as f32);
                     }
                 });
