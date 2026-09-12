@@ -16,28 +16,31 @@ pub struct ElfViewWidget {
 impl ElfViewWidget {
     pub fn new(binary: ElfBinary) -> ElfViewWidget {
         let mut tiles_program_headers = Vec::with_capacity(binary.program_header_table.len());
-        for prog_header in &binary.program_header_table {
-            tiles_program_headers.push(TileWidget::new(format!(
-                "Program Header @0x{:x}",
-                prog_header.virtual_address
-            )));
+        for (i, prog_header) in binary.program_header_table.iter().enumerate() {
+            tiles_program_headers.push(TileWidget::new(
+                format!("ph{}", i),
+                format!("Program Header @0x{:x}", prog_header.virtual_address),
+            ));
         }
 
         let mut tiles_section_headers = Vec::with_capacity(binary.section_header_table.len());
-        for sec_header in &binary.section_header_table {
+        for (i, sec_header) in binary.section_header_table.iter().enumerate() {
             let title_name = if sec_header.name.is_empty() {
                 &format!("{:?}", sec_header.s_type)
             } else {
                 &sec_header.name
             };
 
-            tiles_section_headers.push(TileWidget::new(format!("Section Header {}", title_name)));
+            tiles_section_headers.push(TileWidget::new(
+                format!("sh{}", i),
+                format!("Section Header {}", title_name),
+            ));
         }
 
         ElfViewWidget {
             binary,
 
-            tile_header: TileWidget::new("Header".to_string()),
+            tile_header: TileWidget::new("h".to_string(), "Header".to_string()),
             tiles_program_headers,
             tiles_section_headers,
         }

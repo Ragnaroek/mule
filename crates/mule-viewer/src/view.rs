@@ -6,14 +6,16 @@ pub trait BinaryViewWidget {
 }
 
 pub struct TileWidget {
+    id: String,
     title: String,
     selected: bool,
     selectable: bool,
 }
 
 impl TileWidget {
-    pub fn new(title: String) -> TileWidget {
+    pub fn new(id: String, title: String) -> TileWidget {
         return TileWidget {
+            id,
             title,
             selected: false,
             selectable: true,
@@ -62,7 +64,7 @@ impl TileWidget {
         if self.selectable {
             ui.interact(
                 inner_response.response.rect, // The area of the frame
-                ui.id().with(&self.title),    // A unique ID for this interaction
+                ui.id().with(&self.id),       // A unique ID for this interaction
                 egui::Sense::click(),         // We want to sense clicks
             )
         } else {

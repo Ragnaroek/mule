@@ -57,7 +57,10 @@ enum GBSelected {
 
 impl GBViewWidget {
     pub fn new(binary: GBBinary) -> GBViewWidget {
-        let mut tile_banks = TileWidget::new(format!("Banks ({})", binary.bank_data.len()));
+        let mut tile_banks = TileWidget::new(
+            "banks".to_string(),
+            format!("Banks ({})", binary.bank_data.len()),
+        );
         tile_banks.not_selectable();
 
         let binary_disassemble = initial_disassemble(&binary);
@@ -66,9 +69,9 @@ impl GBViewWidget {
             binary,
             binary_disassemble,
 
-            tile_restarts: TileWidget::new("Restart Calls".to_string()),
-            tile_interrupts: TileWidget::new("Interrupts".to_string()),
-            tile_header: TileWidget::new("Header".to_string()),
+            tile_restarts: TileWidget::new("restarts".to_string(), "Restart Calls".to_string()),
+            tile_interrupts: TileWidget::new("interrupts".to_string(), "Interrupts".to_string()),
+            tile_header: TileWidget::new("header".to_string(), "Header".to_string()),
             tile_banks,
 
             selected: GBSelected::Header,
