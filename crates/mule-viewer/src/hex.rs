@@ -40,7 +40,7 @@ impl HexWidget {
         });
 
         if let Some(overlay) = &self.disassemble_overlay {
-            let area = egui::Area::new("overlay_area".into())
+            let area = egui::Area::new(egui::Id::unique("overlay_area"))
                 .fixed_pos(overlay.pos)
                 .order(egui::Order::Foreground);
 

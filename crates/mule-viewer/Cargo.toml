@@ -8,10 +8,10 @@ web = []
 debug = []
 
 [dependencies]
-eframe = "0.36.2"
-egui = "0.36.2"
-wasm-bindgen = "0.2.128"
-wasm-bindgen-futures = "0.4.78"
+eframe = "0.38.0"
+egui = "0.38.0"
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
 log = "0.4.34"
 web-sys = { version = "0.3.105", features = ["FileList", "File", "HtmlInputElement"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
