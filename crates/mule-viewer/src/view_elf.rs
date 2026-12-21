@@ -91,7 +91,7 @@ impl BinaryViewWidget for ElfViewWidget {
                         let prog_header = &self.binary.program_header_table[i];
                         if prog_header_tile
                             .show(ui, |ui| {
-                                ui.label(&format!("type: {:?}", prog_header.p_type));
+                                ui.label(&format!("type: {}", prog_header.p_type));
                             })
                             .clicked()
                         {

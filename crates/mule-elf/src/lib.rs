@@ -98,9 +98,32 @@ pub enum SegmentType {
     ShLib,
     PhHdr,
     Tls,
-    Num,
     Os(u32),
     Proc(u32),
+}
+
+impl SegmentType {
+    /// Name as referenced in the official ELF documentation
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            SegmentType::Null => "PT_NULL",
+            SegmentType::Load => "PT_LOAD",
+            SegmentType::Dynamic => "PT_DYNAMIC",
+            SegmentType::Interp => "PT_INTERP",
+            SegmentType::Note => "PT_NOTE",
+            SegmentType::ShLib => "PT_SHLIB",
+            SegmentType::PhHdr => "PT_PHDR",
+            SegmentType::Tls => "PT_TLS",
+            SegmentType::Os(_) => "PT_OS",
+            SegmentType::Proc(_) => "PT_PROC",
+        }
+    }
+}
+
+impl std::fmt::Display for SegmentType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.display_name())
+    }
 }
 
 #[repr(u64)]
@@ -332,7 +355,7 @@ fn parse_segment_type(v: u32) -> Result<SegmentType, String> {
         4 => SegmentType::Note,
         5 => SegmentType::ShLib,
         6 => SegmentType::PhHdr,
-        7 => SegmentType::Num,
+        7 => SegmentType::Tls,
         0x60000000..=0x6fffffff => SegmentType::Os(v),
         0x70000000..=0x7fffffff => SegmentType::Proc(v),
         _ => return Err(format!("unknown segment_type: 0x{:x}", v)),
