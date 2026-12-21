@@ -48,7 +48,10 @@ impl MuleApp {
             cc.egui_ctx
                 .load_texture("logo_menu", color_image, egui::TextureOptions::LINEAR);
 
-        #[cfg(feature = "debug")]
+        #[cfg(all(feature = "debug_gb", feature = "debug_elf"))]
+        compile_error!("features `debug_gb` and `debug_elf` are mutually exclusive");
+
+        #[cfg(feature = "debug_gb")]
         let binary_view_open = {
             let debug_bytes = include_bytes!("../debug/debug_rom.gb");
             let gb_binary = mule_gb::parse(debug_bytes).expect("debug gb file binary parse");
@@ -58,7 +61,17 @@ impl MuleApp {
             })
         };
 
-        #[cfg(not(feature = "debug"))]
+        #[cfg(feature = "debug_elf")]
+        let binary_view_open = {
+            let debug_bytes = include_bytes!("../debug/debug.elf");
+            let elf_binary = mule_elf::parse(debug_bytes).expect("debug elf file binary parse");
+            Some(BinaryViewOpen {
+                file_name: "debug.elf".to_string(),
+                view: Box::new(ElfViewWidget::new(elf_binary)),
+            })
+        };
+
+        #[cfg(not(any(feature = "debug_gb", feature = "debug_elf")))]
         let binary_view_open = None;
 
         MuleApp {
@@ -150,6 +163,18 @@ impl MuleApp {
                             });
                     });
                     ui.label(format!("Analyzing file: {}", binary_name));
+
+                    #[cfg(feature = "debug_fps")]
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let frame_time = ui.input(|i| i.stable_dt); // in seconds
+                        let fps = 1.0 / frame_time;
+
+                        ui.label(format!(
+                            "FPS: {:.1}, Frame time: {:.2} ms",
+                            fps,
+                            frame_time * 1000.0
+                        ));
+                    });
                 });
             });
     }
@@ -158,16 +183,6 @@ impl MuleApp {
 impl eframe::App for MuleApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.handle_file_upload();
-
-        let frame_time = ui.input(|i| i.stable_dt); // in seconds
-        let fps = 1.0 / frame_time;
-        egui::Window::new("Debug")
-            .default_open(true)
-            .vscroll(false)
-            .show(ui, |ui| {
-                ui.label(format!("FPS: {:.1}", fps));
-                ui.label(format!("Frame time: {:.2} ms", frame_time * 1000.0));
-            });
 
         if let Some(binary_view_open) = &mut self.binary_view_open {
             MuleApp::show_top_menu(ui, &binary_view_open.file_name, &self.logo_menu);

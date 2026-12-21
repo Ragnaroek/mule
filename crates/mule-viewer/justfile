@@ -1,7 +1,10 @@
-run:
-    trunk serve -p 9000 --features web,debug
+run-debug-gb:
+    trunk serve -p 9000 --features web,debug_fps,debug_gb
 
-run-no-debug:
+run-debug-elf:
+    trunk serve -p 9000 --features web,debug_fps,debug_elf
+
+run:
     trunk serve -p 9000 --features web
 
 build:

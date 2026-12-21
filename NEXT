@@ -1,3 +1,2 @@
-NEXT: add debug frame counter to upper right corner
 NEXT: Show size hint for each prog_header and section in the overview
 NEXT1: show all details for the PT_LOAD prog_header

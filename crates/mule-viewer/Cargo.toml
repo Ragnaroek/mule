@@ -5,7 +5,9 @@ edition = "2024"
 
 [features]
 web = []
-debug = []
+debug_gb = []
+debug_elf = []
+debug_fps = []
 
 [dependencies]
 eframe = "0.38.0"
