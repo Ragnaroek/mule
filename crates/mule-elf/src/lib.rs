@@ -32,6 +32,7 @@ pub enum ElfType {
 pub enum Machine {
     None,
     X86_64,
+    RiscV,
 }
 
 #[derive(Serialize)]
@@ -284,7 +285,8 @@ fn parse_machine(v: u16) -> Result<Machine, String> {
     let m = match v {
         0 => Machine::None,
         62 => Machine::X86_64,
-        _ => return Err(format!("unknown e_machine: 0x{:x}", v)),
+        243 => Machine::RiscV,
+        _ => return Err(format!("unknown e_machine value: {}", v)),
     };
     Ok(m)
 }
