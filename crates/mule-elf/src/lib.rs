@@ -10,6 +10,8 @@ mod reader;
 
 #[derive(Serialize)]
 pub struct ElfBinary {
+    /// orginal file size, in bytes
+    pub size: usize,
     pub header: Header,
     pub program_header_table: Vec<ProgramHeader>,
     pub section_header_table: Vec<SectionHeader>,
@@ -88,7 +90,7 @@ pub struct ProgramHeader {
     pub align: u64,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, PartialEq, Debug)]
 pub enum SegmentType {
     Null,
     Load,
@@ -202,6 +204,7 @@ pub fn parse(data: &[u8]) -> Result<ElfBinary, String> {
     patch_section_names(&mut section_header_table, &section_str_tab)?;
 
     Ok(ElfBinary {
+        size: data.len(),
         header,
         program_header_table,
         section_header_table,

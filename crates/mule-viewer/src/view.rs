@@ -1,9 +1,13 @@
 /// common functions and types for the various binary view implementations
-use egui::{Color32, Frame, Margin, Response, Stroke};
+use egui::{
+    Align2, Color32, Frame, Margin, Pos2, Rect, Response, RichText, Sense, Stroke, Ui, Vec2,
+};
 
 pub trait BinaryViewWidget {
     fn show(&mut self, ui: &mut egui::Ui);
 }
+
+// TileWidget
 
 pub struct TileWidget {
     id: String,
@@ -70,5 +74,92 @@ impl TileWidget {
         } else {
             inner_response.response
         }
+    }
+}
+
+// Size Bar Renderings (for Tile detail sections)
+
+pub const BAR_FILE_COLOR: Color32 = Color32::from_rgb(0xe8, 0x89, 0x2b);
+pub const BAR_MEM_COLOR: Color32 = Color32::from_rgb(0x4a, 0xa3, 0xdf);
+pub const BAR_VALUE_WIDTH: f32 = 72.0; // fixed value column, fits "not loaded"
+pub const BAR_FONT_SIZE: f32 = 11.0;
+pub const BAR_TRACK_HEIGHT: f32 = 8.0;
+
+const BAR_TRACK_COLOR: Color32 = Color32::from_rgb(0x2c, 0x2c, 0x2c);
+const BAR_HATCH_COLOR: Color32 = Color32::from_rgb(0x3a, 0x3a, 0x3a);
+const BAR_DIM_TEXT: Color32 = Color32::from_rgb(0x9a, 0x9a, 0x9a);
+
+/// One bar row: "file [====    ] 676 B"
+/// span = Some((start, len)) relative to the track; None = "not loaded" (hatched)
+pub fn size_bar(
+    ui: &mut Ui,
+    label: &str,
+    span: Option<(u64, u64)>,
+    total: u64,
+    color: Color32,
+    track_size: Vec2,
+) {
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(label)
+                .font(egui::FontId::monospace(BAR_FONT_SIZE))
+                .color(BAR_DIM_TEXT),
+        );
+
+        let (rect, response) = ui.allocate_exact_size(track_size, Sense::hover());
+        let painter = ui.painter_at(rect); // clipped to the track
+        painter.rect_filled(rect, 2.0, BAR_TRACK_COLOR);
+
+        match span {
+            Some((start, len)) if total > 0 && len > 0 => {
+                let x0 = rect.left() + rect.width() * (start as f32 / total as f32);
+                let w = (rect.width() * (len as f32 / total as f32)).max(2.0); // tiny spans stay visible
+                let fill =
+                    Rect::from_min_size(Pos2::new(x0, rect.top()), Vec2::new(w, rect.height()));
+                painter.rect_filled(fill, 0.0, color);
+            }
+            Some(_) => {} // size 0: empty track
+            None => paint_hatch(&painter, rect),
+        }
+
+        let text = match span {
+            Some((_, len)) => format!("{len} B"),
+            None => "not loaded".to_owned(),
+        };
+        let text_color = if span.is_some() {
+            ui.visuals().text_color()
+        } else {
+            BAR_DIM_TEXT
+        };
+
+        let (value_rect, _) = ui.allocate_exact_size(
+            Vec2::new(BAR_VALUE_WIDTH, ui.spacing().interact_size.y),
+            Sense::hover(),
+        );
+        ui.painter().text(
+            value_rect.right_center(),
+            Align2::RIGHT_CENTER,
+            text,
+            egui::FontId::monospace(BAR_FONT_SIZE),
+            text_color,
+        );
+
+        if let Some((start, len)) = span {
+            response.on_hover_text(format!("0x{start:x} – 0x{:x} ({len} B)", start + len));
+        }
+    });
+}
+
+fn paint_hatch(painter: &egui::Painter, rect: Rect) {
+    let stroke = Stroke::new(1.0, BAR_HATCH_COLOR);
+    let step = 6.0;
+    let h = rect.height();
+    let mut x = rect.left() - h;
+    while x < rect.right() {
+        painter.line_segment(
+            [Pos2::new(x, rect.bottom()), Pos2::new(x + h, rect.top())],
+            stroke,
+        );
+        x += step;
     }
 }

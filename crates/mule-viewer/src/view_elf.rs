@@ -1,12 +1,25 @@
-use egui::{Frame, Margin};
-use mule_elf::ElfBinary;
+use egui::{Frame, Margin, Vec2};
+use mule_elf::{ElfBinary, SegmentType};
 
-use crate::view::{BinaryViewWidget, TileWidget};
+use crate::view::{self, BinaryViewWidget, TileWidget};
 
 const SIDE_SEG_MARGIN: i8 = 8;
 
+// labels should use the same character count, so that the monospace labels keep the same width
+const BAR_LABEL_FILE: &'static str = "file";
+const BAR_LABEL_MEM: &'static str = "mem ";
+
+/// pre-computed data, to avoid doing this on each render
+struct ElfBinaryInfoCache {
+    total_mem_size: u64,
+    /// virtual base addr for the memory image (the lowest starting address found
+    /// in the memory loaded sections)
+    mem_base: u64,
+}
+
 pub struct ElfViewWidget {
     binary: ElfBinary,
+    info_cache: ElfBinaryInfoCache,
 
     tile_header: TileWidget,
     tiles_program_headers: Vec<TileWidget>,
@@ -20,6 +33,31 @@ enum ElfSelected {
     Header,
     ProgramHeader(usize),
     SectionHeader(usize),
+}
+
+impl ElfBinaryInfoCache {
+    pub fn new(binary: &ElfBinary) -> ElfBinaryInfoCache {
+        let mut mem_base = u64::MAX;
+        let mut mem_end = 0u64;
+
+        for ph in &binary.program_header_table {
+            if ph.p_type == SegmentType::Load && ph.mem_size > 0 {
+                mem_base = mem_base.min(ph.virtual_address);
+                mem_end = mem_end.max(ph.virtual_address.saturating_add(ph.mem_size));
+            }
+        }
+
+        let total_mem_size = if mem_end > mem_base {
+            mem_end - mem_base
+        } else {
+            0
+        };
+
+        ElfBinaryInfoCache {
+            mem_base,
+            total_mem_size,
+        }
+    }
 }
 
 impl ElfViewWidget {
@@ -46,8 +84,11 @@ impl ElfViewWidget {
             ));
         }
 
+        let info_cache = ElfBinaryInfoCache::new(&binary);
+
         ElfViewWidget {
             binary,
+            info_cache,
 
             tile_header: TileWidget::new("h".to_string(), "Header".to_string()),
             tiles_program_headers,
@@ -77,6 +118,24 @@ impl BinaryViewWidget for ElfViewWidget {
                                 "Sections: {}",
                                 self.binary.section_header_table.len()
                             ));
+
+                            let track_size = track_size(ui);
+                            view::size_bar(
+                                ui,
+                                BAR_LABEL_FILE,
+                                Some((0, self.binary.size as u64)),
+                                self.binary.size as u64,
+                                view::BAR_FILE_COLOR,
+                                track_size,
+                            );
+                            view::size_bar(
+                                ui,
+                                BAR_LABEL_MEM,
+                                Some((0, self.info_cache.total_mem_size)), // TODO collect all mem segments and then render them for the header
+                                self.info_cache.total_mem_size,
+                                view::BAR_MEM_COLOR,
+                                track_size,
+                            );
                         })
                         .clicked()
                     {
@@ -92,6 +151,35 @@ impl BinaryViewWidget for ElfViewWidget {
                         if prog_header_tile
                             .show(ui, |ui| {
                                 ui.label(&format!("type: {}", prog_header.p_type));
+
+                                let track_size = track_size(ui);
+                                view::size_bar(
+                                    ui,
+                                    BAR_LABEL_FILE,
+                                    Some((prog_header.offset, prog_header.file_size)),
+                                    self.binary.size as u64,
+                                    view::BAR_FILE_COLOR,
+                                    track_size,
+                                );
+
+                                let mem_span = if prog_header.p_type == SegmentType::Load
+                                    && prog_header.mem_size != 0
+                                {
+                                    Some((
+                                        prog_header.virtual_address - self.info_cache.mem_base,
+                                        prog_header.mem_size,
+                                    ))
+                                } else {
+                                    None
+                                };
+                                view::size_bar(
+                                    ui,
+                                    BAR_LABEL_MEM,
+                                    mem_span,
+                                    self.info_cache.total_mem_size as u64,
+                                    view::BAR_MEM_COLOR,
+                                    track_size,
+                                );
                             })
                             .clicked()
                         {
@@ -122,4 +210,17 @@ impl BinaryViewWidget for ElfViewWidget {
 
         egui::CentralPanel::default().show(ui, |ui| {});
     }
+}
+
+fn track_size(ui: &egui::Ui) -> Vec2 {
+    let font = egui::FontId::monospace(view::BAR_FONT_SIZE);
+    // widest label; monospace, so "file" and "mem " are the same width
+    let label_w = ui
+        .painter()
+        .layout_no_wrap(BAR_LABEL_FILE.into(), font, egui::Color32::WHITE)
+        .size()
+        .x;
+    let spacing = ui.spacing().item_spacing.x;
+    let w = ui.available_width() - label_w - view::BAR_VALUE_WIDTH - 2.0 * spacing;
+    Vec2::new(w.max(20.0), view::BAR_TRACK_HEIGHT)
 }

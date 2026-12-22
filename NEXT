@@ -1,2 +1,13 @@
 NEXT: Show size hint for each prog_header and section in the overview
-NEXT1: show all details for the PT_LOAD prog_header
+==> COMMIT: After program headers and the Header totals are correctly rendered!
+
+NEXT0: show the bars for section data too (2nd commit for that)
+
+NEXT1:
+==> visualise paging and make the allocated memory more accurate
+=====> Sum up and round PT_LOADs to pages and use that also for a more accurate
+       total mem_size
+
+NEXT2: ui enhance: selected tile with the tinted view (as in mockup)
+
+NEXT3: show all details for the PT_LOAD prog_header
