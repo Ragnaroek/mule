@@ -1,6 +1,3 @@
-NEXT: Show size hint for each prog_header and section in the overview
-==> COMMIT: After program headers and the Header totals are correctly rendered!
-
 NEXT0: show the bars for section data too (2nd commit for that)
 
 NEXT1:
@@ -8,6 +5,4 @@ NEXT1:
 =====> Sum up and round PT_LOADs to pages and use that also for a more accurate
        total mem_size
 
-NEXT2: ui enhance: selected tile with the tinted view (as in mockup)
-
-NEXT3: show all details for the PT_LOAD prog_header
+NEXT2: visualisze the load in the header tile!

@@ -9,6 +9,8 @@ pub trait BinaryViewWidget {
 
 // TileWidget
 
+const SELECTED_BORDER_COLOUR: Color32 = Color32::from_rgb(230, 126, 34);
+
 pub struct TileWidget {
     id: String,
     title: String,
@@ -42,17 +44,21 @@ impl TileWidget {
     }
 
     pub fn show(&self, ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) -> Response {
-        let selected_colour = Color32::from_rgb(230, 126, 34);
+        let (fill, border) = if self.selected {
+            (
+                SELECTED_BORDER_COLOUR.gamma_multiply(0.06),
+                SELECTED_BORDER_COLOUR,
+            )
+        } else {
+            (
+                Color32::TRANSPARENT,
+                ui.visuals().widgets.noninteractive.bg_stroke.color,
+            )
+        };
 
         let inner_response = Frame::new()
-            .stroke(Stroke::new(
-                1.0,
-                if self.selected {
-                    selected_colour
-                } else {
-                    ui.visuals().widgets.noninteractive.bg_stroke.color
-                },
-            ))
+            .fill(fill)
+            .stroke(Stroke::new(1.0, border))
             .inner_margin(Margin::same(6))
             .show(ui, |ui| {
                 ui.label(
