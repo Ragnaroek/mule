@@ -97,11 +97,13 @@ pub const BAR_HATCH_COLOR: Color32 = Color32::from_rgb(0x3a, 0x3a, 0x3a);
 pub const BAR_DIM_TEXT: Color32 = Color32::from_rgb(0x9a, 0x9a, 0x9a);
 
 /// One bar row: "file [====    ] 676 B"
-/// span = Some((start, len)) relative to the track; None = "not loaded" (hatched)
+/// may_used_span = Some((start, len)) relative to the track; None = "not loaded" (hatched)
+/// may_alloc_span = Some((start, len)) relative to the track; space that been allocated, but not necessarily used
 pub fn size_bar(
     ui: &mut Ui,
     label: &str,
-    span: Option<(u64, u64)>,
+    may_used_span: Option<(u64, u64)>,
+    may_alloc_span: Option<(u64, u64)>,
     total: u64,
     color: Color32,
     track_size: Vec2,
@@ -117,23 +119,23 @@ pub fn size_bar(
         let painter = ui.painter_at(rect); // clipped to the track
         painter.rect_filled(rect, 2.0, BAR_TRACK_COLOR);
 
-        match span {
+        if let Some((start, len)) = may_alloc_span {
+            paint_span(&painter, rect, total, start, len, BAR_OFFCUT_COLOR);
+        }
+
+        match may_used_span {
             Some((start, len)) if total > 0 && len > 0 => {
-                let x0 = rect.left() + rect.width() * (start as f32 / total as f32);
-                let w = (rect.width() * (len as f32 / total as f32)).max(2.0); // tiny spans stay visible
-                let fill =
-                    Rect::from_min_size(Pos2::new(x0, rect.top()), Vec2::new(w, rect.height()));
-                painter.rect_filled(fill, 0.0, color);
+                paint_span(&painter, rect, total, start, len, color)
             }
             Some(_) => {} // size 0: empty track
             None => paint_hatch(&painter, rect),
         }
 
-        let text = match span {
+        let text = match may_used_span {
             Some((_, len)) => format!("{len} B"),
             None => "not loaded".to_owned(),
         };
-        let text_color = if span.is_some() {
+        let text_color = if may_used_span.is_some() {
             ui.visuals().text_color()
         } else {
             BAR_DIM_TEXT
@@ -151,10 +153,24 @@ pub fn size_bar(
             text_color,
         );
 
-        if let Some((start, len)) = span {
+        if let Some((start, len)) = may_used_span {
             response.on_hover_text(format!("0x{start:x} – 0x{:x} ({len} B)", start + len));
         }
     });
+}
+
+fn paint_span(
+    painter: &egui::Painter,
+    rect: Rect,
+    total: u64,
+    start: u64,
+    len: u64,
+    color: Color32,
+) {
+    let x0 = rect.left() + rect.width() * (start as f32 / total as f32);
+    let w = (rect.width() * (len as f32 / total as f32)).max(2.0); // tiny spans stay visible
+    let fill = Rect::from_min_size(Pos2::new(x0, rect.top()), Vec2::new(w, rect.height()));
+    painter.rect_filled(fill, 0.0, color);
 }
 
 fn paint_hatch(painter: &egui::Painter, rect: Rect) {

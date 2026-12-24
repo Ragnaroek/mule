@@ -1,7 +1,6 @@
 NEXT:
 ==> visualise paging and make the allocated memory more accurate
-=====> Sum up and round PT_LOADs to pages and use that also for a more accurate
-       total mem_size
+======> to do in header: also works for the header overview, but multiple segments need to be painted over
 
 NEXT0: add a loader for the wasm load in the index.html
 

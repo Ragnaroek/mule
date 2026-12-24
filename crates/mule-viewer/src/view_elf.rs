@@ -1,5 +1,5 @@
 use egui::{Frame, Margin, Vec2};
-use mule_elf::{ElfBinary, SectionFlag, SectionType, SegmentType};
+use mule_elf::{ElfBinary, ProgramHeader, SectionFlag, SectionType, SegmentType};
 
 use crate::view::{self, BinaryViewWidget, TileWidget};
 
@@ -11,10 +11,28 @@ const BAR_LABEL_MEM: &'static str = "mem ";
 
 /// pre-computed data, to avoid doing this on each render
 struct ElfBinaryInfoCache {
-    total_mem_size: u64,
+    mem_layout: MemoryLayout,
+}
+
+struct MemoryLayout {
     /// virtual base addr for the memory image (the lowest starting address found
     /// in the memory loaded sections)
-    mem_base: u64,
+    base: u64,
+    len: u64,
+    /// Always the same size as ProgramHeaders in the binary.
+    /// Index in Vec corresponds the same index in the program_header_table Vec
+    /// of the parsed elf binary.
+    segments: Vec<Option<MemorySegment>>,
+}
+
+#[derive(Debug)]
+struct MemorySegment {
+    /// netto used memory by the program. (offset, len)
+    used: (u64, u64),
+
+    /// brutto total memory allocated, including page boundaries.
+    /// (offset, len)
+    allocated: (u64, u64),
 }
 
 pub struct ElfViewWidget {
@@ -36,27 +54,55 @@ enum ElfSelected {
 }
 
 impl ElfBinaryInfoCache {
-    pub fn new(binary: &ElfBinary) -> ElfBinaryInfoCache {
-        let mut mem_base = u64::MAX;
-        let mut mem_end = 0u64;
+    pub fn build(binary: &ElfBinary) -> ElfBinaryInfoCache {
+        let mut alloc_mem_base = u64::MAX;
+        let mut alloc_mem_end = 0u64;
+
+        let mut segments = Vec::with_capacity(binary.program_header_table.len());
 
         for ph in &binary.program_header_table {
             if ph.p_type == SegmentType::Load && ph.mem_size > 0 {
-                mem_base = mem_base.min(ph.virtual_address);
-                mem_end = mem_end.max(ph.virtual_address.saturating_add(ph.mem_size));
+                let used = (
+                    ph.virtual_address,
+                    ph.virtual_address.saturating_add(ph.mem_size) - ph.virtual_address,
+                );
+
+                let alloc = alloc_range(ph, used);
+                alloc_mem_base = alloc_mem_base.min(alloc.0);
+                alloc_mem_end = alloc_mem_end.max(alloc.0 + alloc.1);
+                segments.push(Some(MemorySegment {
+                    used: used,
+                    allocated: alloc,
+                }));
+            } else {
+                segments.push(None);
             }
         }
 
-        let total_mem_size = if mem_end > mem_base {
-            mem_end - mem_base
+        let total_mem_size = if alloc_mem_end > alloc_mem_base {
+            alloc_mem_end - alloc_mem_base
         } else {
             0
         };
 
-        ElfBinaryInfoCache {
-            mem_base,
-            total_mem_size,
-        }
+        let mem_layout = MemoryLayout {
+            base: alloc_mem_base,
+            len: total_mem_size,
+            segments,
+        };
+
+        ElfBinaryInfoCache { mem_layout }
+    }
+}
+
+fn alloc_range(ph: &ProgramHeader, used: (u64, u64)) -> (u64, u64) {
+    let align = ph.align.max(1); // 0 and 1 mean "no alignment required"
+    let start = (used.0 / align) * align; // round down to page/align boundary
+    let may_end = (used.0 + used.1).checked_next_multiple_of(align);
+    if let Some(end) = may_end {
+        (start, end - start)
+    } else {
+        (0, 0)
     }
 }
 
@@ -84,7 +130,7 @@ impl ElfViewWidget {
             ));
         }
 
-        let info_cache = ElfBinaryInfoCache::new(&binary);
+        let info_cache = ElfBinaryInfoCache::build(&binary);
 
         ElfViewWidget {
             binary,
@@ -126,6 +172,7 @@ impl BinaryViewWidget for ElfViewWidget {
                                 ui,
                                 BAR_LABEL_FILE,
                                 Some((0, self.binary.size as u64)),
+                                None,
                                 self.binary.size as u64,
                                 view::BAR_FILE_COLOR,
                                 track_size,
@@ -133,8 +180,9 @@ impl BinaryViewWidget for ElfViewWidget {
                             view::size_bar(
                                 ui,
                                 BAR_LABEL_MEM,
-                                Some((0, self.info_cache.total_mem_size)), // TODO collect all mem segments and then render them for the header
-                                self.info_cache.total_mem_size,
+                                Some((0, self.info_cache.mem_layout.len)),
+                                Some((0, self.info_cache.mem_layout.len)),
+                                self.info_cache.mem_layout.len,
                                 view::BAR_MEM_COLOR,
                                 track_size,
                             );
@@ -159,26 +207,41 @@ impl BinaryViewWidget for ElfViewWidget {
                                     ui,
                                     BAR_LABEL_FILE,
                                     Some((prog_header.offset, prog_header.file_size)),
+                                    None,
                                     self.binary.size as u64,
                                     view::BAR_FILE_COLOR,
                                     track_size,
                                 );
 
-                                let mem_span = if prog_header.p_type == SegmentType::Load
+                                let (used_span, alloc_span) = if prog_header.p_type
+                                    == SegmentType::Load
                                     && prog_header.mem_size != 0
                                 {
-                                    Some((
-                                        prog_header.virtual_address - self.info_cache.mem_base,
-                                        prog_header.mem_size,
-                                    ))
+                                    let may_mem_seg = &self.info_cache.mem_layout.segments[i];
+                                    if let Some(mem_seg) = may_mem_seg {
+                                        (
+                                            Some((
+                                                mem_seg.used.0 - self.info_cache.mem_layout.base,
+                                                mem_seg.used.1,
+                                            )),
+                                            Some((
+                                                mem_seg.allocated.0
+                                                    - self.info_cache.mem_layout.base,
+                                                mem_seg.allocated.1,
+                                            )),
+                                        )
+                                    } else {
+                                        (None, None)
+                                    }
                                 } else {
-                                    None
+                                    (None, None)
                                 };
                                 view::size_bar(
                                     ui,
                                     BAR_LABEL_MEM,
-                                    mem_span,
-                                    self.info_cache.total_mem_size as u64,
+                                    used_span,
+                                    alloc_span,
+                                    self.info_cache.mem_layout.len as u64,
                                     view::BAR_MEM_COLOR,
                                     track_size,
                                 );
@@ -210,6 +273,7 @@ impl BinaryViewWidget for ElfViewWidget {
                                     ui,
                                     BAR_LABEL_FILE,
                                     Some((sec_header.offset, file_size)),
+                                    None,
                                     self.binary.size as u64,
                                     view::BAR_FILE_COLOR,
                                     track_size,
@@ -219,7 +283,8 @@ impl BinaryViewWidget for ElfViewWidget {
                                     && sec_header.size > 0
                                 {
                                     Some((
-                                        sec_header.virtual_address - self.info_cache.mem_base,
+                                        sec_header.virtual_address
+                                            - self.info_cache.mem_layout.base,
                                         sec_header.size,
                                     ))
                                 } else {
@@ -230,7 +295,8 @@ impl BinaryViewWidget for ElfViewWidget {
                                     ui,
                                     BAR_LABEL_MEM,
                                     mem_span,
-                                    self.info_cache.total_mem_size as u64,
+                                    None,
+                                    self.info_cache.mem_layout.len as u64,
                                     view::BAR_MEM_COLOR,
                                     track_size,
                                 );
