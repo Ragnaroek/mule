@@ -129,7 +129,7 @@ impl std::fmt::Display for SegmentType {
 }
 
 #[repr(u64)]
-#[derive(Serialize, Copy, Clone)]
+#[derive(Serialize, PartialEq, Copy, Clone)]
 pub enum SectionFlag {
     Write,
     Alloc,
@@ -184,6 +184,41 @@ pub enum SectionType {
     Os(u32),
     Proc(u32),
     User(u32),
+}
+
+impl SectionType {
+    /// Name as referenced in the official ELF documentation
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            SectionType::Null => "SHT_NULL",
+            SectionType::ProgBits => "SHT_PROGBITS",
+            SectionType::SymTab => "SHT_SYMTAB",
+            SectionType::StrTab => "SHT_STRTAB",
+            SectionType::Rela => "SHT_RELA",
+            SectionType::Hash => "SHT_HASH",
+            SectionType::Dynamic => "SHT_DYNAMIC",
+            SectionType::Note => "SHT_NOTE",
+            SectionType::NoBits => "SHT_NOBITS",
+            SectionType::Rel => "SHT_REL",
+            SectionType::ShLib => "SHT_SHLIB",
+            SectionType::DynSym => "SHT_DYNSYM",
+            SectionType::InitArray => "SHT_INIT_ARRAY",
+            SectionType::FiniArray => "SHT_FINI_ARRAY",
+            SectionType::PreinitArray => "SHT_PREINIT_ARRAY",
+            SectionType::Group => "SHT_GROUP",
+            SectionType::SymTabIndex => "SHT_SYMTAB_SHNDX",
+            SectionType::Relr => "SHT_RELR",
+            SectionType::Os(_) => "SHT_OS",
+            SectionType::Proc(_) => "SHT_PROC",
+            SectionType::User(_) => "SHT_USER",
+        }
+    }
+}
+
+impl std::fmt::Display for SectionType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.display_name())
+    }
 }
 
 pub fn has_elf_magic_header(data: &[u8]) -> bool {

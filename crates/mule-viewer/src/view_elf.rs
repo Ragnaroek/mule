@@ -1,5 +1,5 @@
 use egui::{Frame, Margin, Vec2};
-use mule_elf::{ElfBinary, SegmentType};
+use mule_elf::{ElfBinary, SectionFlag, SectionType, SegmentType};
 
 use crate::view::{self, BinaryViewWidget, TileWidget};
 
@@ -195,7 +195,43 @@ impl BinaryViewWidget for ElfViewWidget {
                         let sec_header = &self.binary.section_header_table[i];
                         if sec_header_tile
                             .show(ui, |ui| {
-                                ui.label(&format!("type: {:?}", sec_header.s_type));
+                                ui.label(&format!("type: {}", sec_header.s_type));
+
+                                let track_size = track_size(ui);
+
+                                let file_size = if sec_header.s_type == SectionType::NoBits {
+                                    0
+                                } else {
+                                    sec_header.size
+                                };
+                                view::size_bar(
+                                    ui,
+                                    BAR_LABEL_FILE,
+                                    Some((sec_header.offset, file_size)),
+                                    self.binary.size as u64,
+                                    view::BAR_FILE_COLOR,
+                                    track_size,
+                                );
+
+                                let mem_span = if sec_header.flags.contains(&SectionFlag::Alloc)
+                                    && sec_header.size > 0
+                                {
+                                    Some((
+                                        sec_header.virtual_address - self.info_cache.mem_base,
+                                        sec_header.size,
+                                    ))
+                                } else {
+                                    None
+                                };
+
+                                view::size_bar(
+                                    ui,
+                                    BAR_LABEL_MEM,
+                                    mem_span,
+                                    self.info_cache.total_mem_size as u64,
+                                    view::BAR_MEM_COLOR,
+                                    track_size,
+                                );
                             })
                             .clicked()
                         {
