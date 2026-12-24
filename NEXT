@@ -1,10 +1,6 @@
-NEXT0: show the bars for section data too (2nd commit for that)
-
-NEXT1: legende
-
-NEXT2:
+NEXT:
 ==> visualise paging and make the allocated memory more accurate
 =====> Sum up and round PT_LOADs to pages and use that also for a more accurate
        total mem_size
 
-NEXT3: visualisze the load in the header tile!
+NEXT1: visualize the load in the header tile!

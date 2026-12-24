@@ -106,6 +106,8 @@ impl BinaryViewWidget for ElfViewWidget {
             .default_size(300.0)
             .frame(Frame::new().inner_margin(Margin::same(SIDE_SEG_MARGIN)))
             .show(ui, |ui| {
+                bar_legend(ui);
+                ui.separator();
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     if self
                         .tile_header
@@ -259,4 +261,41 @@ fn track_size(ui: &egui::Ui) -> Vec2 {
     let spacing = ui.spacing().item_spacing.x;
     let w = ui.available_width() - label_w - view::BAR_VALUE_WIDTH - 2.0 * spacing;
     Vec2::new(w.max(20.0), view::BAR_TRACK_HEIGHT)
+}
+
+fn legend_item(ui: &mut egui::Ui, color: egui::Color32, label: &str, hint: &str) {
+    ui.spacing_mut().item_spacing.x = 5.0; // swatch to label
+    let (rect, swatch) = ui.allocate_exact_size(Vec2::new(10.0, 8.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 2.0, color);
+    let text = ui.label(
+        egui::RichText::new(label)
+            .font(egui::FontId::monospace(view::BAR_FONT_SIZE))
+            .color(view::BAR_DIM_TEXT),
+    );
+    swatch.union(text).on_hover_text(hint);
+}
+
+fn bar_legend(ui: &mut egui::Ui) {
+    ui.horizontal(|ui| {
+        legend_item(
+            ui,
+            view::BAR_FILE_COLOR,
+            "file",
+            "Position and size in the ELF file",
+        );
+        ui.add_space(10.0);
+        legend_item(
+            ui,
+            view::BAR_MEM_COLOR,
+            "memory",
+            "Position and size in memory (vaddr)",
+        );
+        ui.add_space(10.0);
+        legend_item(
+            ui,
+            view::BAR_OFFCUT_COLOR,
+            "offcut",
+            "Allocated by p_align, but not used",
+        );
+    });
 }

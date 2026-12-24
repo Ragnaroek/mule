@@ -87,13 +87,14 @@ impl TileWidget {
 
 pub const BAR_FILE_COLOR: Color32 = Color32::from_rgb(0xe8, 0x89, 0x2b);
 pub const BAR_MEM_COLOR: Color32 = Color32::from_rgb(0x4a, 0xa3, 0xdf);
+pub const BAR_OFFCUT_COLOR: Color32 = Color32::from_rgb(0x6e, 0x6e, 0x6e);
 pub const BAR_VALUE_WIDTH: f32 = 72.0; // fixed value column, fits "not loaded"
 pub const BAR_FONT_SIZE: f32 = 11.0;
 pub const BAR_TRACK_HEIGHT: f32 = 8.0;
 
-const BAR_TRACK_COLOR: Color32 = Color32::from_rgb(0x2c, 0x2c, 0x2c);
-const BAR_HATCH_COLOR: Color32 = Color32::from_rgb(0x3a, 0x3a, 0x3a);
-const BAR_DIM_TEXT: Color32 = Color32::from_rgb(0x9a, 0x9a, 0x9a);
+pub const BAR_TRACK_COLOR: Color32 = Color32::from_rgb(0x2c, 0x2c, 0x2c);
+pub const BAR_HATCH_COLOR: Color32 = Color32::from_rgb(0x3a, 0x3a, 0x3a);
+pub const BAR_DIM_TEXT: Color32 = Color32::from_rgb(0x9a, 0x9a, 0x9a);
 
 /// One bar row: "file [====    ] 676 B"
 /// span = Some((start, len)) relative to the track; None = "not loaded" (hatched)
