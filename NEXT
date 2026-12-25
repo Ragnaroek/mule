@@ -3,4 +3,6 @@ NEXT:
 =====> Sum up and round PT_LOADs to pages and use that also for a more accurate
        total mem_size
 
+NEXT0: add a loader for the wasm load in the index.html
+
 NEXT1: visualize the load in the header tile!
