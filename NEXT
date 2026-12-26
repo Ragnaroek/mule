@@ -2,6 +2,10 @@ NEXT:
 ==> visualise paging and make the allocated memory more accurate
 ======> to do in header: also works for the header overview, but multiple segments need to be painted over
 
-NEXT0: add a loader for the wasm load in the index.html
 
+NEXT0:
+show nested sections/headers as shown in the mockup!
+
+
+NEXT0: add a loader for the wasm load in the index.html
 NEXT1: visualize the load in the header tile!
