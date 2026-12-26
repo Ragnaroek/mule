@@ -102,7 +102,7 @@ pub const BAR_DIM_TEXT: Color32 = Color32::from_rgb(0x9a, 0x9a, 0x9a);
 pub fn size_bar(
     ui: &mut Ui,
     label: &str,
-    may_used_span: Option<(u64, u64)>,
+    used_spans: &[(u64, u64)],
     may_alloc_span: Option<(u64, u64)>,
     total: u64,
     color: Color32,
@@ -115,7 +115,7 @@ pub fn size_bar(
                 .color(BAR_DIM_TEXT),
         );
 
-        let (rect, response) = ui.allocate_exact_size(track_size, Sense::hover());
+        let (rect, _response) = ui.allocate_exact_size(track_size, Sense::hover());
         let painter = ui.painter_at(rect); // clipped to the track
         painter.rect_filled(rect, 2.0, BAR_TRACK_COLOR);
 
@@ -123,6 +123,43 @@ pub fn size_bar(
             paint_span(&painter, rect, total, start, len, BAR_OFFCUT_COLOR);
         }
 
+        let mut total_len = 0;
+        if used_spans.is_empty() {
+            paint_hatch(&painter, rect);
+        } else {
+            for used_span in used_spans {
+                if total > 0 && used_span.1 > 0 {
+                    paint_span(&painter, rect, total, used_span.0, used_span.1, color);
+                    total_len += used_span.1;
+                } // else: size 0: empty track
+            }
+        }
+
+        let text = if used_spans.is_empty() {
+            "not loaded".to_owned()
+        } else {
+            format!("{} B", total_len)
+        };
+
+        let text_color = if used_spans.is_empty() {
+            BAR_DIM_TEXT
+        } else {
+            ui.visuals().text_color()
+        };
+
+        let (value_rect, _) = ui.allocate_exact_size(
+            Vec2::new(BAR_VALUE_WIDTH, ui.spacing().interact_size.y),
+            Sense::hover(),
+        );
+        ui.painter().text(
+            value_rect.right_center(),
+            Align2::RIGHT_CENTER,
+            text,
+            egui::FontId::monospace(BAR_FONT_SIZE),
+            text_color,
+        );
+
+        /*
         match may_used_span {
             Some((start, len)) if total > 0 && len > 0 => {
                 paint_span(&painter, rect, total, start, len, color)
@@ -156,6 +193,7 @@ pub fn size_bar(
         if let Some((start, len)) = may_used_span {
             response.on_hover_text(format!("0x{start:x} – 0x{:x} ({len} B)", start + len));
         }
+        */
     });
 }
 
