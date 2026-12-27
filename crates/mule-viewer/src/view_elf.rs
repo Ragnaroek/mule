@@ -25,6 +25,20 @@ struct ElfBinaryInfoCache {
     /// of the parsed elf binary.
     prog_headers: Vec<SegmentInfo>,
     sec_headers: Vec<SegmentInfo>,
+
+    /// child elements of a PT_LOAD Program Header. Can either be
+    /// a section or another Program header. This info describes
+    /// what section/program header is loaded along with the the PT_LOAD.
+    /// The Vec has program_header.len() size and the index of the program header
+    /// is the same in the child vec. None PT_LOAD program headers always have
+    /// a None entry.
+    pt_load_childs: Vec<Vec<PtLoadChild>>,
+}
+
+#[derive(Clone)]
+enum PtLoadChild {
+    ProgramHeader(usize),
+    Section(usize),
 }
 
 // Pre-computed segment info for file and memory segments
@@ -140,14 +154,45 @@ impl ElfBinaryInfoCache {
             },
         };
 
+        let pt_load_childs = build_pt_load_children();
+
         ElfBinaryInfoCache {
             base: alloc_mem_base,
             len: total_mem_size,
             summary,
             prog_headers,
             sec_headers,
+            pt_load_childs,
         }
     }
+}
+
+fn build_pt_load_children(binary: &ElfBinary) -> Vec<Vec<PtLoadChild>> {
+    let childs = vec![vec![]; binary.program_header_table.len()];
+
+    for i in 0..binary.program_header_table.len() {
+        let ph_load = &binary.program_header_table[i];
+        if ph_load.p_type == SegmentType::Load {
+            for ph_i in 0..binary.program_header_table.len() {
+                let ph_child = &binary.program_header_table[ph_i];
+                // don't treat the ph as it own child
+                // && PT_LOAD can never be a child of another PT_LOAD
+                // && ignore entries that have no byte to load
+                if i != ph_i && ph_child.p_type != SegmentType::Load && ph_child.file_size > 0 {
+                    if ph_child.offset >= ph_load.offset
+                        && ph_child.offset + ph_child.file_size
+                            <= ph_load.offset + ph_load.file_size
+                    {
+
+                        // child of the PT_LOAD!!!
+                        // TODO Add this ph_i to the child list!!
+                    }
+                }
+            }
+        }
+    }
+
+    childs
 }
 
 fn alloc_range(ph: &ProgramHeader, used: (u64, u64)) -> (u64, u64) {
