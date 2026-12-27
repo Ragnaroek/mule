@@ -1,6 +1,7 @@
 /// common functions and types for the various binary view implementations
 use egui::{
     Align2, Color32, Frame, Margin, Pos2, Rect, Response, RichText, Sense, Stroke, Ui, Vec2,
+    text::LayoutJob,
 };
 
 pub trait BinaryViewWidget {
@@ -88,7 +89,7 @@ impl TileWidget {
 pub const BAR_FILE_COLOR: Color32 = Color32::from_rgb(0xe8, 0x89, 0x2b);
 pub const BAR_MEM_COLOR: Color32 = Color32::from_rgb(0x4a, 0xa3, 0xdf);
 pub const BAR_OFFCUT_COLOR: Color32 = Color32::from_rgb(0x6e, 0x6e, 0x6e);
-pub const BAR_VALUE_WIDTH: f32 = 72.0; // fixed value column, fits "not loaded"
+pub const BAR_VALUE_WIDTH: f32 = 76.0; // fixed value column, fits "not loaded"
 pub const BAR_FONT_SIZE: f32 = 11.0;
 pub const BAR_TRACK_HEIGHT: f32 = 8.0;
 
@@ -123,78 +124,78 @@ pub fn size_bar(
             paint_span(&painter, rect, total, start, len, BAR_OFFCUT_COLOR);
         }
 
-        let mut total_len = 0;
+        let mut used_total_len = 0;
         if used_spans.is_empty() {
             paint_hatch(&painter, rect);
         } else {
             for used_span in used_spans {
                 if total > 0 && used_span.1 > 0 {
                     paint_span(&painter, rect, total, used_span.0, used_span.1, color);
-                    total_len += used_span.1;
+                    used_total_len += used_span.1;
                 } // else: size 0: empty track
             }
         }
 
-        let text = if used_spans.is_empty() {
+        let byte_label_job = bytes_label(used_total_len, may_alloc_span, color);
+        let (byte_label_rect, _) = ui.allocate_exact_size(
+            Vec2::new(BAR_VALUE_WIDTH, ui.spacing().interact_size.y),
+            Sense::hover(),
+        );
+        let galley = ui.painter().layout_job(byte_label_job);
+        let text_rect =
+            Align2::RIGHT_CENTER.anchor_size(byte_label_rect.right_center(), galley.size());
+        ui.painter().galley(text_rect.min, galley, BAR_DIM_TEXT);
+    });
+}
+
+fn bytes_label(used_len: u64, may_alloc_span: Option<(u64, u64)>, color: Color32) -> LayoutJob {
+    let font = egui::FontId::monospace(BAR_FONT_SIZE);
+    let mut job = LayoutJob::default();
+
+    if used_len == 0 {
+        job.append(
+            "not loaded",
+            0.0,
+            egui::TextFormat::simple(font.clone(), BAR_DIM_TEXT),
+        );
+    } else {
+        if let Some((_, alloc_len)) = may_alloc_span {
+            job.append(
+                &used_len.to_string(),
+                0.0,
+                egui::TextFormat::simple(font.clone(), color),
+            );
+            job.append(
+                &format!(" / {} B", alloc_len),
+                0.0,
+                egui::TextFormat::simple(font.clone(), BAR_OFFCUT_COLOR),
+            );
+        } else {
+            job.append(
+                &format!("{} B", used_len),
+                0.0,
+                egui::TextFormat::simple(font.clone(), color),
+            );
+        }
+
+        /*let text = if used_spans.is_empty() {
             "not loaded".to_owned()
         } else {
-            format!("{} B", total_len)
+            if let Some((_, alloc_len)) = may_alloc_span {
+                format!("{} / {} B", alloc_len, total_len)
+            } else {
+                format!("{} B", total_len)
+            }
         };
 
         let text_color = if used_spans.is_empty() {
             BAR_DIM_TEXT
         } else {
             ui.visuals().text_color()
-        };
+        };*/
+    }
 
-        let (value_rect, _) = ui.allocate_exact_size(
-            Vec2::new(BAR_VALUE_WIDTH, ui.spacing().interact_size.y),
-            Sense::hover(),
-        );
-        ui.painter().text(
-            value_rect.right_center(),
-            Align2::RIGHT_CENTER,
-            text,
-            egui::FontId::monospace(BAR_FONT_SIZE),
-            text_color,
-        );
-
-        /*
-        match may_used_span {
-            Some((start, len)) if total > 0 && len > 0 => {
-                paint_span(&painter, rect, total, start, len, color)
-            }
-            Some(_) => {} // size 0: empty track
-            None => paint_hatch(&painter, rect),
-        }
-
-        let text = match may_used_span {
-            Some((_, len)) => format!("{len} B"),
-            None => "not loaded".to_owned(),
-        };
-        let text_color = if may_used_span.is_some() {
-            ui.visuals().text_color()
-        } else {
-            BAR_DIM_TEXT
-        };
-
-        let (value_rect, _) = ui.allocate_exact_size(
-            Vec2::new(BAR_VALUE_WIDTH, ui.spacing().interact_size.y),
-            Sense::hover(),
-        );
-        ui.painter().text(
-            value_rect.right_center(),
-            Align2::RIGHT_CENTER,
-            text,
-            egui::FontId::monospace(BAR_FONT_SIZE),
-            text_color,
-        );
-
-        if let Some((start, len)) = may_used_span {
-            response.on_hover_text(format!("0x{start:x} – 0x{:x} ({len} B)", start + len));
-        }
-        */
-    });
+    job
 }
 
 fn paint_span(
