@@ -1,7 +1,7 @@
 use egui::{Color32, FontId, Frame, Margin, RichText, Sense, Vec2};
 use mule_elf::{ElfBinary, ProgramHeader, SectionFlag, SectionHeader, SectionType, SegmentType};
 
-use crate::view::{self, BinaryViewWidget, TileWidget};
+use crate::view::{self, BAR_MEM_COLOR, BinaryViewWidget, TileWidget};
 
 const SIDE_SEG_MARGIN: i8 = 8;
 
@@ -381,6 +381,7 @@ impl BinaryViewWidget for ElfViewWidget {
                                     section_header_children(
                                         ui,
                                         i,
+                                        &self.binary.program_header_table,
                                         &self.binary.section_header_table,
                                         &self.info_cache,
                                     );
@@ -473,15 +474,21 @@ fn program_header_children(
         (format!("{v} B"), color)
     };
 
+    let ph_parent = &program_headers[parent_ix];
+
     for ph_ix in ph_children {
-        let ph = &program_headers[*ph_ix];
-        let ph_seg_info = &info_cache.prog_headers[*ph_ix];
+        let ph_child = &program_headers[*ph_ix];
+        let ph_child_seg_info = &info_cache.prog_headers[*ph_ix];
         nested_row(
             ui,
             12.0,
-            &format!("{}", ph.p_type),
-            size_fn(ph_seg_info.file.1),
-            size_fn(ph_seg_info.mem.used_total),
+            &format!("{}", ph_child.p_type),
+            size_fn(ph_child_seg_info.file.1),
+            size_fn(ph_child_seg_info.mem.used_total),
+            ph_child.offset - ph_parent.offset,
+            ph_child.mem_size,
+            ph_parent.mem_size,
+            view::BAR_MEM_COLOR,
         );
     }
 }
@@ -489,6 +496,7 @@ fn program_header_children(
 fn section_header_children(
     ui: &mut egui::Ui,
     parent_ix: usize,
+    program_headers: &[ProgramHeader],
     section_headers: &[SectionHeader],
     info_cache: &ElfBinaryInfoCache,
 ) {
@@ -517,15 +525,21 @@ fn section_header_children(
         (format!("{v} B"), color)
     };
 
+    let ph_parent = &program_headers[parent_ix];
+
     for sh_ix in sh_children {
-        let sh = &section_headers[*sh_ix];
-        let sh_seg_info = &info_cache.sec_headers[*sh_ix];
+        let sh_child = &section_headers[*sh_ix];
+        let sh_child_seg_info = &info_cache.sec_headers[*sh_ix];
         nested_row(
             ui,
             12.0,
-            &sh.name,
-            size_fn(sh_seg_info.file.1),
-            size_fn(sh_seg_info.mem.used_total),
+            &sh_child.name,
+            size_fn(sh_child_seg_info.file.1),
+            size_fn(sh_child_seg_info.mem.used_total),
+            sh_child.offset - ph_parent.offset,
+            sh_child.size,
+            ph_parent.mem_size,
+            view::BAR_MEM_COLOR,
         );
     }
 }
@@ -563,6 +577,10 @@ fn nested_row(
     name: &str,
     file: (String, Color32),
     mem: (String, Color32),
+    offset: u64,
+    size: u64,
+    total: u64,
+    color: Color32,
 ) {
     ui.horizontal(|ui| {
         ui.add_space(indent);
@@ -573,6 +591,27 @@ fn nested_row(
             size_cell(ui, file.0, file.1);
         });
     });
+
+    nested_bar(ui, indent, offset, size, total, color);
+}
+
+fn nested_bar(ui: &mut egui::Ui, indent: f32, offset: u64, size: u64, total: u64, color: Color32) {
+    let (mut track, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 4.0), Sense::hover());
+    track.min.x += indent;
+
+    ui.painter().rect_filled(track, 1.0, Color32::from_gray(44));
+    if total == 0 || size == 0 {
+        return;
+    }
+    let scale = track.width() / total as f32;
+    let width = (size as f32 * scale).max(2.0).min(track.width());
+    let left = (track.left() + offset as f32 * scale).min(track.right() - width);
+    let bar = egui::Rect::from_min_size(
+        egui::pos2(left, track.top()),
+        Vec2::new(width, track.height()),
+    );
+    ui.painter().rect_filled(bar, 1.0, color);
 }
 
 fn size_cell(ui: &mut egui::Ui, text: String, color: Color32) -> egui::Rect {

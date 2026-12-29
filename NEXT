@@ -1,8 +1,9 @@
 NEXT0:
 => show nested sections/headers as shown in the mockup!
-====> show "other" section as special case
-====> render condensed size hint for sub-sections (as in mockup)
+====> show "other" section as special case (so the sum of memory matches also in the first PT_LOAD)
 
 
-NEXT0: add a loader for the wasm load in the index.html
-NEXT1: visualize the load in the header tile!
+NEXT1: big files (like the FreeBSD kernel) need KiB or MiB as unit. Determin this on the size !
+
+NEXT2: add a loader for the wasm load in the index.html
+NEXT3: visualize the load in the header tile!
