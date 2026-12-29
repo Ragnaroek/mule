@@ -1,4 +1,4 @@
-use egui::{Color32, FontId, Frame, Margin, RichText, Sense, Vec2};
+use egui::{Color32, FontId, Frame, Margin, RichText, Sense, Vec2, accesskit::Color};
 use mule_elf::{ElfBinary, ProgramHeader, SectionFlag, SectionHeader, SectionType, SegmentType};
 
 use crate::view::{self, BAR_MEM_COLOR, BinaryViewWidget, TileWidget};
@@ -35,6 +35,9 @@ struct ElfBinaryInfoCache {
     pt_load_childs: Vec<Vec<PtLoadChild>>,
     prog_head_is_child: Vec<bool>,
     sec_head_is_child: Vec<bool>,
+    /// linked to the PT_LOAD that loads the elf header.
+    /// None if there is no PT_LOAD that loads the header to memory.
+    elf_header_loaded_with: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -100,8 +103,10 @@ impl ElfBinaryInfoCache {
         let mut sec_headers = Vec::with_capacity(binary.section_header_table.len());
         let mut used_summary = Vec::new();
         let mut used_summary_total = 0;
+        let mut elf_header_loaded_with = None;
 
-        for ph in &binary.program_header_table {
+        for ph_ix in 0..binary.program_header_table.len() {
+            let ph = &binary.program_header_table[ph_ix];
             let (used, used_total, allocated) = if ph.p_type == SegmentType::Load && ph.mem_size > 0
             {
                 let used_vaddr = (
@@ -130,6 +135,15 @@ impl ElfBinaryInfoCache {
                     allocated,
                 },
             });
+
+            // check whether the whole elf header is included in this PT_LOAD and loaded
+            // along with it.
+            if ph.p_type == SegmentType::Load
+                && ph.offset == 0
+                && ph.file_size >= binary.header.header_size as u64
+            {
+                elf_header_loaded_with = Some(ph_ix);
+            }
         }
 
         for sh in &binary.section_header_table {
@@ -185,6 +199,7 @@ impl ElfBinaryInfoCache {
             pt_load_childs,
             prog_head_is_child,
             sec_head_is_child,
+            elf_header_loaded_with,
         }
     }
 }
@@ -385,6 +400,7 @@ impl BinaryViewWidget for ElfViewWidget {
                                         &self.binary.section_header_table,
                                         &self.info_cache,
                                     );
+                                    other_header_children(ui, i, &self.binary, &self.info_cache);
                                 })
                                 .clicked()
                             {
@@ -464,16 +480,6 @@ fn program_header_children(
     ui.separator();
     nested_heading(ui, &format!("Program headers: {}", ph_children.len()));
 
-    let text_color = ui.visuals().text_color();
-    let size_fn = |v: u64| {
-        let color = if v == 0 {
-            view::BAR_DIM_TEXT
-        } else {
-            text_color
-        };
-        (format!("{v} B"), color)
-    };
-
     let ph_parent = &program_headers[parent_ix];
 
     for ph_ix in ph_children {
@@ -483,8 +489,8 @@ fn program_header_children(
             ui,
             12.0,
             &format!("{}", ph_child.p_type),
-            size_fn(ph_child_seg_info.file.1),
-            size_fn(ph_child_seg_info.mem.used_total),
+            size_def(ui, ph_child_seg_info.file.1),
+            size_def(ui, ph_child_seg_info.mem.used_total),
             ph_child.offset - ph_parent.offset,
             ph_child.mem_size,
             ph_parent.mem_size,
@@ -515,16 +521,6 @@ fn section_header_children(
     ui.separator();
     nested_heading(ui, &format!("Section headers: {}", sh_children.len()));
 
-    let text_color = ui.visuals().text_color();
-    let size_fn = |v: u64| {
-        let color = if v == 0 {
-            view::BAR_DIM_TEXT
-        } else {
-            text_color
-        };
-        (format!("{v} B"), color)
-    };
-
     let ph_parent = &program_headers[parent_ix];
 
     for sh_ix in sh_children {
@@ -534,14 +530,52 @@ fn section_header_children(
             ui,
             12.0,
             &sh_child.name,
-            size_fn(sh_child_seg_info.file.1),
-            size_fn(sh_child_seg_info.mem.used_total),
+            size_def(ui, sh_child_seg_info.file.1),
+            size_def(ui, sh_child_seg_info.mem.used_total),
             sh_child.offset - ph_parent.offset,
             sh_child.size,
             ph_parent.mem_size,
             view::BAR_MEM_COLOR,
         );
     }
+}
+
+fn other_header_children(
+    ui: &mut egui::Ui,
+    parent_ix: usize,
+    binary: &ElfBinary,
+    info_cache: &ElfBinaryInfoCache,
+) {
+    if let Some(header_ix) = info_cache.elf_header_loaded_with
+        && header_ix == parent_ix
+    {
+        let header_size = binary.header.header_size as u64;
+        let ph_parent = &binary.program_header_table[parent_ix];
+
+        ui.separator();
+        nested_heading(ui, "Other: 1");
+        nested_row(
+            ui,
+            12.0,
+            "ELF header",
+            size_def(ui, header_size),
+            size_def(ui, header_size),
+            0,
+            header_size,
+            ph_parent.mem_size,
+            view::BAR_MEM_COLOR,
+        );
+    }
+}
+
+fn size_def(ui: &egui::Ui, v: u64) -> (String, Color32) {
+    let text_color = ui.visuals().text_color();
+    let color = if v == 0 {
+        view::BAR_DIM_TEXT
+    } else {
+        text_color
+    };
+    (format!("{v} B"), color)
 }
 
 const SIZE_COL: f32 = 58.0;

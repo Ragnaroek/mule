@@ -39,20 +39,20 @@ pub enum Machine {
 
 #[derive(Serialize)]
 pub struct Header {
-    identification: Identification,
-    elf_type: ElfType,
-    machine: Machine,
-    version: u32,
-    entry: u64,
-    program_header_offset: u64,
-    section_header_offset: u64,
-    flags: u32,
-    header_size: u16,
-    program_header_entry_size: u16,
-    program_header_num: u16,
-    section_header_entry_size: u16,
-    section_header_num: u16,
-    section_header_string_table_index: u16,
+    pub identification: Identification,
+    pub elf_type: ElfType,
+    pub machine: Machine,
+    pub version: u32,
+    pub entry: u64,
+    pub program_header_offset: u64,
+    pub section_header_offset: u64,
+    pub flags: u32,
+    pub header_size: u16,
+    pub program_header_entry_size: u16,
+    pub program_header_num: u16,
+    pub section_header_entry_size: u16,
+    pub section_header_num: u16,
+    pub section_header_string_table_index: u16,
 }
 
 #[derive(Serialize)]
