@@ -1,4 +1,9 @@
 NEXT0: big files (like the FreeBSD kernel) need KiB or MiB as unit. Determin this on the size !
+====> move offcut value to header and don't do {} / {} ...
+===> rename offcut to slack
+
+BUG: "file ... not loaded" does not make sense. Use 0 B for file sizes
+BUG: long section titles overlap with sizes. Abbreviate with ellipses...?
 
 NEXT1: add a loader for the wasm load in the index.html
 NEXT2: visualize the load in the header tile!

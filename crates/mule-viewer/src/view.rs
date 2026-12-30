@@ -88,7 +88,7 @@ impl TileWidget {
 
 pub const BAR_FILE_COLOR: Color32 = Color32::from_rgb(0xe8, 0x89, 0x2b);
 pub const BAR_MEM_COLOR: Color32 = Color32::from_rgb(0x4a, 0xa3, 0xdf);
-pub const BAR_OFFCUT_COLOR: Color32 = Color32::from_rgb(0x6e, 0x6e, 0x6e);
+pub const BAR_SLACK_COLOR: Color32 = Color32::from_rgb(0x6e, 0x6e, 0x6e);
 pub const BAR_VALUE_WIDTH: f32 = 76.0; // fixed value column, fits "not loaded"
 pub const BAR_FONT_SIZE: f32 = 11.0;
 pub const BAR_TRACK_HEIGHT: f32 = 8.0;
@@ -121,7 +121,7 @@ pub fn size_bar(
         painter.rect_filled(rect, 2.0, BAR_TRACK_COLOR);
 
         if let Some((start, len)) = may_alloc_span {
-            paint_span(&painter, rect, total, start, len, BAR_OFFCUT_COLOR);
+            paint_span(&painter, rect, total, start, len, BAR_SLACK_COLOR);
         }
 
         let mut used_total_len = 0;
@@ -136,7 +136,7 @@ pub fn size_bar(
             }
         }
 
-        let byte_label_job = bytes_label(used_total_len, may_alloc_span, color);
+        let byte_label_job = bytes_label(used_total_len, color);
         let (byte_label_rect, _) = ui.allocate_exact_size(
             Vec2::new(BAR_VALUE_WIDTH, ui.spacing().interact_size.y),
             Sense::hover(),
@@ -148,7 +148,7 @@ pub fn size_bar(
     });
 }
 
-fn bytes_label(used_len: u64, may_alloc_span: Option<(u64, u64)>, color: Color32) -> LayoutJob {
+fn bytes_label(used_len: u64, color: Color32) -> LayoutJob {
     let font = egui::FontId::monospace(BAR_FONT_SIZE);
     let mut job = LayoutJob::default();
 
@@ -159,40 +159,11 @@ fn bytes_label(used_len: u64, may_alloc_span: Option<(u64, u64)>, color: Color32
             egui::TextFormat::simple(font.clone(), BAR_DIM_TEXT),
         );
     } else {
-        if let Some((_, alloc_len)) = may_alloc_span {
-            job.append(
-                &used_len.to_string(),
-                0.0,
-                egui::TextFormat::simple(font.clone(), color),
-            );
-            job.append(
-                &format!(" / {} B", alloc_len),
-                0.0,
-                egui::TextFormat::simple(font.clone(), BAR_OFFCUT_COLOR),
-            );
-        } else {
-            job.append(
-                &format!("{} B", used_len),
-                0.0,
-                egui::TextFormat::simple(font.clone(), color),
-            );
-        }
-
-        /*let text = if used_spans.is_empty() {
-            "not loaded".to_owned()
-        } else {
-            if let Some((_, alloc_len)) = may_alloc_span {
-                format!("{} / {} B", alloc_len, total_len)
-            } else {
-                format!("{} B", total_len)
-            }
-        };
-
-        let text_color = if used_spans.is_empty() {
-            BAR_DIM_TEXT
-        } else {
-            ui.visuals().text_color()
-        };*/
+        job.append(
+            &format!("{}", format_size(used_len)),
+            0.0,
+            egui::TextFormat::simple(font.clone(), color),
+        );
     }
 
     job
@@ -223,5 +194,51 @@ fn paint_hatch(painter: &egui::Painter, rect: Rect) {
             stroke,
         );
         x += step;
+    }
+}
+
+/// Divisor and name of the unit that suits this size
+fn unit_for(bytes: u64) -> (f64, &'static str) {
+    const KIB: u64 = 1 << 10;
+    const MIB: u64 = 1 << 20;
+    const GIB: u64 = 1 << 30;
+    match bytes {
+        0..10_000 => (1.0, "B"),
+        10_000..MIB => (KIB as f64, "KiB"),
+        MIB..GIB => (MIB as f64, "MiB"),
+        _ => (GIB as f64, "GiB"),
+    }
+}
+
+/// The number without its unit, with about three significant digits
+fn format_in(bytes: u64, divisor: f64) -> String {
+    if divisor == 1.0 {
+        return bytes.to_string();
+    }
+    let v = bytes as f64 / divisor;
+    if v < 9.995 {
+        format!("{v:.2}")
+    } else if v < 99.95 {
+        format!("{v:.1}")
+    } else {
+        format!("{v:.0}")
+    }
+}
+
+pub fn format_size_no_unit(bytes: u64) -> String {
+    format_size_param(bytes, false)
+}
+
+pub fn format_size(bytes: u64) -> String {
+    format_size_param(bytes, true)
+}
+
+fn format_size_param(bytes: u64, show_unit: bool) -> String {
+    let (divisor, unit) = unit_for(bytes);
+    let bytes_formatted = format_in(bytes, divisor);
+    if show_unit {
+        format!("{} {}", bytes_formatted, unit)
+    } else {
+        bytes_formatted
     }
 }

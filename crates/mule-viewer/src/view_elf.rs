@@ -1,7 +1,7 @@
 use egui::{Color32, FontId, Frame, Margin, RichText, Sense, Vec2, accesskit::Color};
 use mule_elf::{ElfBinary, ProgramHeader, SectionFlag, SectionHeader, SectionType, SegmentType};
 
-use crate::view::{self, BAR_MEM_COLOR, BinaryViewWidget, TileWidget};
+use crate::view::{self, BAR_MEM_COLOR, BinaryViewWidget, TileWidget, format_size};
 
 const SIDE_SEG_MARGIN: i8 = 8;
 
@@ -364,9 +364,18 @@ impl BinaryViewWidget for ElfViewWidget {
                         if let Some(prog_header_tile) = may_prog_header_tile {
                             if prog_header_tile
                                 .show(ui, |ui| {
-                                    ui.label(&format!("type: {}", prog_header.p_type));
-
                                     let prog_header_seg_info = &self.info_cache.prog_headers[i];
+
+                                    let slack = if let Some(allocated) =
+                                        prog_header_seg_info.mem.allocated
+                                    {
+                                        Some(allocated.1 - prog_header_seg_info.mem.used_total)
+                                    } else {
+                                        None
+                                    };
+
+                                    type_line(ui, prog_header.p_type.display_name(), slack);
+
                                     let track_size = track_size(ui);
                                     view::size_bar(
                                         ui,
@@ -575,7 +584,7 @@ fn size_def(ui: &egui::Ui, v: u64) -> (String, Color32) {
     } else {
         text_color
     };
-    (format!("{v} B"), color)
+    (format_size(v), color)
 }
 
 const SIZE_COL: f32 = 58.0;
@@ -705,8 +714,8 @@ fn bar_legend(ui: &mut egui::Ui) {
         ui.add_space(10.0);
         legend_item(
             ui,
-            view::BAR_OFFCUT_COLOR,
-            "offcut",
+            view::BAR_SLACK_COLOR,
+            "slack",
             "Allocated by p_align, but not used",
         );
     });
@@ -732,4 +741,35 @@ fn group_separator(ui: &mut egui::Ui, title: &str) {
         );
     });
     ui.add_space(2.0);
+}
+
+fn type_line(ui: &mut egui::Ui, type_name: &str, may_slack: Option<u64>) {
+    let text = |s: String, color: Color32| {
+        RichText::new(s)
+            .font(FontId::monospace(view::BAR_FONT_SIZE))
+            .color(color)
+    };
+    let strong = ui.visuals().text_color();
+
+    egui::Sides::new().show(
+        ui,
+        |ui| {
+            ui.spacing_mut().item_spacing.x = 5.0;
+            ui.label(text("type:".to_owned(), view::BAR_DIM_TEXT));
+            ui.label(text(type_name.to_owned(), strong));
+        },
+        |ui| {
+            if let Some(slack) = may_slack
+                && slack > 0
+            {
+                // right to left, so the value comes first
+                ui.spacing_mut().item_spacing.x = 5.0;
+                ui.label(text(view::format_size(slack), view::BAR_SLACK_COLOR))
+                    .on_hover_text(format!(
+                        "{slack} B allocated by page rounding, but not part of the segment"
+                    ));
+                ui.label(text("slack".to_owned(), view::BAR_SLACK_COLOR));
+            }
+        },
+    );
 }
