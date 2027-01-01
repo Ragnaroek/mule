@@ -18,11 +18,17 @@ log = "0.4.34"
 web-sys = { version = "0.3.105", features = ["FileList", "File", "HtmlInputElement"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 rfd = "0.17.2"
-poll-promise = { version = "0.3.0", features = ["web"] }
 
 mule_gb = { path = "../mule-gb/" }
 mule_elf = { path = "../mule-elf/" }
 psy = { path = "../../../psy/" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+poll-promise = { version = "0.3.0", features = ["web"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+poll-promise = "0.3.0"
+pollster = "1.0.3"
 
 [profile.release]
 lto = true

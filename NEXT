@@ -3,7 +3,10 @@ NEXT0: Show gaps not covered by any session special.
 BUG: PT_LOAD children have to be determined on mem range, not file so that .bss works correctly.
 ==> check ARM64 FreeBSD kernel where the .bss section is not part of the PT_LOAD for it.
 
-NEXT0: show slack space also in Header
+NEXT0: show total slack space also in Header
+
+NEXT: Make sections and program headers collapsable
+
 
 NEXT1: add a loader for the wasm load in the index.html
 NEXT2: visualize the load in the header tile!

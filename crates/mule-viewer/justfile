@@ -1,13 +1,15 @@
-run-debug-gb:
+## web
+
+run-web-debug-gb:
     trunk serve -p 9000 --features web,debug_fps,debug_gb
 
-run-debug-elf:
+run-web-debug-elf:
     trunk serve -p 9000 --features web,debug_fps,debug_elf
 
-run:
+run-web:
     trunk serve -p 9000 --features web
 
-build-release:
+build-web-release:
     rm -rf dist/
     trunk build --release --features web
     for f in dist/*_bg.wasm; do \
@@ -15,5 +17,10 @@ build-release:
             "$f" -o "$f.tmp" && mv "$f.tmp" "$f" || exit 1; \
     done
 
-serve-release: build-release
+serve-web-release: build-web-release
     miniserve ./dist
+
+## desktop
+
+run-desktop:
+    cargo run --release

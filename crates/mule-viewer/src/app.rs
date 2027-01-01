@@ -131,12 +131,7 @@ impl MuleApp {
                 if ui.button("Upload").clicked() {
                     let egui_ctx = ui.ctx().clone();
                     self.binary_file_open_error_text = None; // reset error
-                    self.binary_file_open_promise =
-                        Some(poll_promise::Promise::spawn_local(async move {
-                            let file_upload = open_file().await;
-                            egui_ctx.request_repaint(); // Wake ui thread
-                            file_upload
-                        }));
+                    self.binary_file_open_promise = Some(spawn_upload(egui_ctx));
                 }
 
                 if let Some(open_err_text) = &self.binary_file_open_error_text {
@@ -191,4 +186,22 @@ impl eframe::App for MuleApp {
             self.show_start_screen(ui);
         }
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn spawn_upload(egui_ctx: egui::Context) -> Promise<FileUpload> {
+    Promise::spawn_local(async move {
+        let file_upload = open_file().await;
+        egui_ctx.request_repaint(); // Wake ui thread
+        file_upload
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn spawn_upload(egui_ctx: egui::Context) -> Promise<FileUpload> {
+    Promise::spawn_thread("file_upload", move || {
+        let file_upload = pollster::block_on(open_file());
+        egui_ctx.request_repaint(); // Wake ui thread
+        file_upload
+    })
 }
