@@ -128,7 +128,7 @@ impl MuleApp {
                 ui.add_space(20.0);
                 ui.label("Upload your binary to start analysing");
                 ui.add_space(5.0);
-                if ui.button("Upload").clicked() {
+                if ui.button("Open file").clicked() {
                     let egui_ctx = ui.ctx().clone();
                     self.binary_file_open_error_text = None; // reset error
                     self.binary_file_open_promise = Some(spawn_upload(egui_ctx));
