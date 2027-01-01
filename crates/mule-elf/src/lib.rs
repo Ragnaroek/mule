@@ -34,6 +34,7 @@ pub enum ElfType {
 pub enum Machine {
     None,
     X86_64,
+    Aarch64,
     RiscV,
 }
 
@@ -342,11 +343,14 @@ fn parse_elf_type(v: u16) -> Result<ElfType, String> {
     Ok(t)
 }
 
+/// As defined in: https://gabi.xinuos.com/elf/a-emachine.html
 fn parse_machine(v: u16) -> Result<Machine, String> {
     let m = match v {
         0 => Machine::None,
         62 => Machine::X86_64,
+        183 => Machine::Aarch64,
         243 => Machine::RiscV,
+
         _ => return Err(format!("unknown e_machine value: {}", v)),
     };
     Ok(m)
