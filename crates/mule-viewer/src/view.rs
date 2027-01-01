@@ -98,12 +98,12 @@ pub const BAR_HATCH_COLOR: Color32 = Color32::from_rgb(0x3a, 0x3a, 0x3a);
 pub const BAR_DIM_TEXT: Color32 = Color32::from_rgb(0x9a, 0x9a, 0x9a);
 
 /// One bar row: "file [====    ] 676 B"
-/// may_used_span = Some((start, len)) relative to the track; None = "not loaded" (hatched)
+/// may_used_span = Some([(start, len)]) relative to the track; None = "not loaded" (hatched)
 /// may_alloc_span = Some((start, len)) relative to the track; space that been allocated, but not necessarily used
 pub fn size_bar(
     ui: &mut Ui,
     label: &str,
-    used_spans: &[(u64, u64)],
+    may_used_spans: Option<&[(u64, u64)]>,
     may_alloc_span: Option<(u64, u64)>,
     total: u64,
     color: Color32,
@@ -124,17 +124,19 @@ pub fn size_bar(
             paint_span(&painter, rect, total, start, len, BAR_SLACK_COLOR);
         }
 
-        let mut used_total_len = 0;
-        if used_spans.is_empty() {
-            paint_hatch(&painter, rect);
-        } else {
+        let used_total_len = if let Some(used_spans) = may_used_spans {
+            let mut total_len = 0;
             for used_span in used_spans {
                 if total > 0 && used_span.1 > 0 {
                     paint_span(&painter, rect, total, used_span.0, used_span.1, color);
-                    used_total_len += used_span.1;
+                    total_len += used_span.1;
                 } // else: size 0: empty track
             }
-        }
+            Some(total_len)
+        } else {
+            paint_hatch(&painter, rect);
+            None
+        };
 
         let byte_label_job = bytes_label(used_total_len, color);
         let (byte_label_rect, _) = ui.allocate_exact_size(
@@ -148,21 +150,21 @@ pub fn size_bar(
     });
 }
 
-fn bytes_label(used_len: u64, color: Color32) -> LayoutJob {
+fn bytes_label(may_used_len: Option<u64>, color: Color32) -> LayoutJob {
     let font = egui::FontId::monospace(BAR_FONT_SIZE);
     let mut job = LayoutJob::default();
 
-    if used_len == 0 {
-        job.append(
-            "not loaded",
-            0.0,
-            egui::TextFormat::simple(font.clone(), BAR_DIM_TEXT),
-        );
-    } else {
+    if let Some(used_len) = may_used_len {
         job.append(
             &format!("{}", format_size(used_len)),
             0.0,
             egui::TextFormat::simple(font.clone(), color),
+        );
+    } else {
+        job.append(
+            "not loaded",
+            0.0,
+            egui::TextFormat::simple(font.clone(), BAR_DIM_TEXT),
         );
     }
 
@@ -223,10 +225,6 @@ fn format_in(bytes: u64, divisor: f64) -> String {
     } else {
         format!("{v:.0}")
     }
-}
-
-pub fn format_size_no_unit(bytes: u64) -> String {
-    format_size_param(bytes, false)
 }
 
 pub fn format_size(bytes: u64) -> String {

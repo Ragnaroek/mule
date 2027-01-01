@@ -329,7 +329,7 @@ impl BinaryViewWidget for ElfViewWidget {
                             view::size_bar(
                                 ui,
                                 BAR_LABEL_FILE,
-                                &vec![self.info_cache.summary.file],
+                                Some(&vec![self.info_cache.summary.file]),
                                 None,
                                 self.binary.size as u64,
                                 view::BAR_FILE_COLOR,
@@ -338,7 +338,7 @@ impl BinaryViewWidget for ElfViewWidget {
                             view::size_bar(
                                 ui,
                                 BAR_LABEL_MEM,
-                                &self.info_cache.summary.mem.used,
+                                Some(&self.info_cache.summary.mem.used),
                                 self.info_cache.summary.mem.allocated,
                                 self.info_cache.len,
                                 view::BAR_MEM_COLOR,
@@ -380,16 +380,22 @@ impl BinaryViewWidget for ElfViewWidget {
                                     view::size_bar(
                                         ui,
                                         BAR_LABEL_FILE,
-                                        &vec![prog_header_seg_info.file],
+                                        Some(&vec![prog_header_seg_info.file]),
                                         None,
                                         self.binary.size as u64,
                                         view::BAR_FILE_COLOR,
                                         track_size,
                                     );
+                                    let mem: Option<&[(u64, u64)]> =
+                                        if prog_header_seg_info.mem.used_total > 0 {
+                                            Some(&prog_header_seg_info.mem.used)
+                                        } else {
+                                            None
+                                        };
                                     view::size_bar(
                                         ui,
                                         BAR_LABEL_MEM,
-                                        &prog_header_seg_info.mem.used,
+                                        mem,
                                         prog_header_seg_info.mem.allocated,
                                         self.info_cache.len as u64,
                                         view::BAR_MEM_COLOR,
@@ -436,16 +442,23 @@ impl BinaryViewWidget for ElfViewWidget {
                                     view::size_bar(
                                         ui,
                                         BAR_LABEL_FILE,
-                                        &vec![sec_header_seg_info.file],
+                                        Some(&vec![sec_header_seg_info.file]),
                                         None,
                                         self.binary.size as u64,
                                         view::BAR_FILE_COLOR,
                                         track_size,
                                     );
+
+                                    let mem: Option<&[(u64, u64)]> =
+                                        if sec_header_seg_info.mem.used_total > 0 {
+                                            Some(&sec_header_seg_info.mem.used)
+                                        } else {
+                                            None
+                                        };
                                     view::size_bar(
                                         ui,
                                         BAR_LABEL_MEM,
-                                        &sec_header_seg_info.mem.used,
+                                        mem,
                                         None,
                                         self.info_cache.len as u64,
                                         view::BAR_MEM_COLOR,
