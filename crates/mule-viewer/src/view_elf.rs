@@ -1,7 +1,7 @@
-use egui::{Color32, FontId, Frame, Margin, RichText, Sense, Vec2, accesskit::Color};
+use egui::{Color32, FontId, Frame, Margin, RichText, Sense, Vec2};
 use mule_elf::{ElfBinary, ProgramHeader, SectionFlag, SectionHeader, SectionType, SegmentType};
 
-use crate::view::{self, BAR_MEM_COLOR, BinaryViewWidget, TileWidget, format_size};
+use crate::view::{self, BinaryViewWidget, TileWidget, format_size};
 
 const SIDE_SEG_MARGIN: i8 = 8;
 
@@ -319,14 +319,27 @@ impl BinaryViewWidget for ElfViewWidget {
                         if self
                             .tile_header
                             .show(ui, |ui| {
-                                ui.label(&format!(
-                                    "Program headers: {}",
-                                    self.binary.program_header_table.len()
-                                ));
-                                ui.label(&format!(
-                                    "Sections: {}",
-                                    self.binary.section_header_table.len()
-                                ));
+                                ui.label(
+                                    RichText::new(&format!(
+                                        "Program headers: {}",
+                                        self.binary.program_header_table.len()
+                                    ))
+                                    .font(FontId::monospace(view::BAR_FONT_SIZE))
+                                    .color(view::BAR_DIM_TEXT),
+                                );
+
+                                let total_slack = if let Some(allocated) =
+                                    self.info_cache.summary.mem.allocated
+                                {
+                                    Some(allocated.1 - self.info_cache.summary.mem.used_total)
+                                } else {
+                                    None
+                                };
+                                slack_line(
+                                    ui,
+                                    format!("Sections: {}", self.binary.section_header_table.len()),
+                                    total_slack,
+                                );
 
                                 let track_size = track_size(ui);
                                 view::size_bar(
@@ -377,7 +390,11 @@ impl BinaryViewWidget for ElfViewWidget {
                                             None
                                         };
 
-                                        type_line(ui, prog_header.p_type.display_name(), slack);
+                                        slack_line(
+                                            ui,
+                                            format!("type: {}", prog_header.p_type),
+                                            slack,
+                                        );
 
                                         let track_size = track_size(ui);
                                         view::size_bar(
@@ -773,20 +790,18 @@ fn group_separator(ui: &mut egui::Ui, title: &str) {
     ui.add_space(2.0);
 }
 
-fn type_line(ui: &mut egui::Ui, type_name: &str, may_slack: Option<u64>) {
+fn slack_line(ui: &mut egui::Ui, other: String, may_slack: Option<u64>) {
     let text = |s: String, color: Color32| {
         RichText::new(s)
             .font(FontId::monospace(view::BAR_FONT_SIZE))
             .color(color)
     };
-    let strong = ui.visuals().text_color();
 
     egui::Sides::new().show(
         ui,
         |ui| {
             ui.spacing_mut().item_spacing.x = 5.0;
-            ui.label(text("type:".to_owned(), view::BAR_DIM_TEXT));
-            ui.label(text(type_name.to_owned(), strong));
+            ui.label(text(other, view::BAR_DIM_TEXT));
         },
         |ui| {
             if let Some(slack) = may_slack
