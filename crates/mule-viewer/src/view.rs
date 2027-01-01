@@ -116,7 +116,13 @@ pub fn size_bar(
                 .color(BAR_DIM_TEXT),
         );
 
-        let (rect, _response) = ui.allocate_exact_size(track_size, Sense::hover());
+        // space left after the label, minus the gap and the value column
+        let free = ui.available_width() - ui.spacing().item_spacing.x - BAR_VALUE_WIDTH;
+        let track_width = track_size.x.min(free).max(40.0);
+
+        let (rect, _response) =
+            ui.allocate_exact_size(Vec2::new(track_width, track_size.y), Sense::hover());
+
         let painter = ui.painter_at(rect); // clipped to the track
         painter.rect_filled(rect, 2.0, BAR_TRACK_COLOR);
 

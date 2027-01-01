@@ -1,6 +1,4 @@
-BUG: long section titles overlap with sizes. Abbreviate with ellipses...?
-
-=> upload new version to web!
+BUG: PT_LOAD children have to be determined on mem range, not file so that .bss works correctly.
 
 NEXT0: show slack space also in Header
 

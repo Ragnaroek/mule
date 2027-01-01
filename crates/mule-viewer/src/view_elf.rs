@@ -308,173 +308,181 @@ impl BinaryViewWidget for ElfViewWidget {
         egui::Panel::left("master_panel")
             .resizable(true)
             .default_size(300.0)
+            .size_range(200.0..=600.0)
             .frame(Frame::new().inner_margin(Margin::same(SIDE_SEG_MARGIN)))
             .show(ui, |ui| {
                 bar_legend(ui);
                 ui.separator();
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    if self
-                        .tile_header
-                        .show(ui, |ui| {
-                            ui.label(&format!(
-                                "Program headers: {}",
-                                self.binary.program_header_table.len()
-                            ));
-                            ui.label(&format!(
-                                "Sections: {}",
-                                self.binary.section_header_table.len()
-                            ));
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        if self
+                            .tile_header
+                            .show(ui, |ui| {
+                                ui.label(&format!(
+                                    "Program headers: {}",
+                                    self.binary.program_header_table.len()
+                                ));
+                                ui.label(&format!(
+                                    "Sections: {}",
+                                    self.binary.section_header_table.len()
+                                ));
 
-                            let track_size = track_size(ui);
-                            view::size_bar(
-                                ui,
-                                BAR_LABEL_FILE,
-                                Some(&vec![self.info_cache.summary.file]),
-                                None,
-                                self.binary.size as u64,
-                                view::BAR_FILE_COLOR,
-                                track_size,
-                            );
-                            view::size_bar(
-                                ui,
-                                BAR_LABEL_MEM,
-                                Some(&self.info_cache.summary.mem.used),
-                                self.info_cache.summary.mem.allocated,
-                                self.info_cache.len,
-                                view::BAR_MEM_COLOR,
-                                track_size,
-                            );
-                        })
-                        .clicked()
-                    {
-                        self.selected = ElfSelected::Header;
-                    }
-                    self.tile_header
-                        .set_selected(self.selected == ElfSelected::Header);
-                    ui.add_space(SIDE_SEG_MARGIN as f32);
-
-                    group_separator(ui, "Program headers");
-                    for i in 0..self.binary.program_header_table.len() {
-                        if self.info_cache.prog_head_is_child[i] {
-                            continue;
+                                let track_size = track_size(ui);
+                                view::size_bar(
+                                    ui,
+                                    BAR_LABEL_FILE,
+                                    Some(&vec![self.info_cache.summary.file]),
+                                    None,
+                                    self.binary.size as u64,
+                                    view::BAR_FILE_COLOR,
+                                    track_size,
+                                );
+                                view::size_bar(
+                                    ui,
+                                    BAR_LABEL_MEM,
+                                    Some(&self.info_cache.summary.mem.used),
+                                    self.info_cache.summary.mem.allocated,
+                                    self.info_cache.len,
+                                    view::BAR_MEM_COLOR,
+                                    track_size,
+                                );
+                            })
+                            .clicked()
+                        {
+                            self.selected = ElfSelected::Header;
                         }
+                        self.tile_header
+                            .set_selected(self.selected == ElfSelected::Header);
+                        ui.add_space(SIDE_SEG_MARGIN as f32);
 
-                        let may_prog_header_tile = &mut self.tiles_program_headers[i];
-                        let prog_header = &self.binary.program_header_table[i];
-                        if let Some(prog_header_tile) = may_prog_header_tile {
-                            if prog_header_tile
-                                .show(ui, |ui| {
-                                    let prog_header_seg_info = &self.info_cache.prog_headers[i];
+                        group_separator(ui, "Program headers");
+                        for i in 0..self.binary.program_header_table.len() {
+                            if self.info_cache.prog_head_is_child[i] {
+                                continue;
+                            }
 
-                                    let slack = if let Some(allocated) =
-                                        prog_header_seg_info.mem.allocated
-                                    {
-                                        Some(allocated.1 - prog_header_seg_info.mem.used_total)
-                                    } else {
-                                        None
-                                    };
+                            let may_prog_header_tile = &mut self.tiles_program_headers[i];
+                            let prog_header = &self.binary.program_header_table[i];
+                            if let Some(prog_header_tile) = may_prog_header_tile {
+                                if prog_header_tile
+                                    .show(ui, |ui| {
+                                        let prog_header_seg_info = &self.info_cache.prog_headers[i];
 
-                                    type_line(ui, prog_header.p_type.display_name(), slack);
-
-                                    let track_size = track_size(ui);
-                                    view::size_bar(
-                                        ui,
-                                        BAR_LABEL_FILE,
-                                        Some(&vec![prog_header_seg_info.file]),
-                                        None,
-                                        self.binary.size as u64,
-                                        view::BAR_FILE_COLOR,
-                                        track_size,
-                                    );
-                                    let mem: Option<&[(u64, u64)]> =
-                                        if prog_header_seg_info.mem.used_total > 0 {
-                                            Some(&prog_header_seg_info.mem.used)
+                                        let slack = if let Some(allocated) =
+                                            prog_header_seg_info.mem.allocated
+                                        {
+                                            Some(allocated.1 - prog_header_seg_info.mem.used_total)
                                         } else {
                                             None
                                         };
-                                    view::size_bar(
-                                        ui,
-                                        BAR_LABEL_MEM,
-                                        mem,
-                                        prog_header_seg_info.mem.allocated,
-                                        self.info_cache.len as u64,
-                                        view::BAR_MEM_COLOR,
-                                        track_size,
-                                    );
 
-                                    program_header_children(
-                                        ui,
-                                        i,
-                                        &self.binary.program_header_table,
-                                        &self.info_cache,
-                                    );
-                                    section_header_children(
-                                        ui,
-                                        i,
-                                        &self.binary.program_header_table,
-                                        &self.binary.section_header_table,
-                                        &self.info_cache,
-                                    );
-                                    other_header_children(ui, i, &self.binary, &self.info_cache);
-                                })
-                                .clicked()
-                            {
-                                self.selected = ElfSelected::ProgramHeader(i);
+                                        type_line(ui, prog_header.p_type.display_name(), slack);
+
+                                        let track_size = track_size(ui);
+                                        view::size_bar(
+                                            ui,
+                                            BAR_LABEL_FILE,
+                                            Some(&vec![prog_header_seg_info.file]),
+                                            None,
+                                            self.binary.size as u64,
+                                            view::BAR_FILE_COLOR,
+                                            track_size,
+                                        );
+                                        let mem: Option<&[(u64, u64)]> =
+                                            if prog_header_seg_info.mem.used_total > 0 {
+                                                Some(&prog_header_seg_info.mem.used)
+                                            } else {
+                                                None
+                                            };
+                                        view::size_bar(
+                                            ui,
+                                            BAR_LABEL_MEM,
+                                            mem,
+                                            prog_header_seg_info.mem.allocated,
+                                            self.info_cache.len as u64,
+                                            view::BAR_MEM_COLOR,
+                                            track_size,
+                                        );
+
+                                        program_header_children(
+                                            ui,
+                                            i,
+                                            &self.binary.program_header_table,
+                                            &self.info_cache,
+                                        );
+                                        section_header_children(
+                                            ui,
+                                            i,
+                                            &self.binary.program_header_table,
+                                            &self.binary.section_header_table,
+                                            &self.info_cache,
+                                        );
+                                        other_header_children(
+                                            ui,
+                                            i,
+                                            &self.binary,
+                                            &self.info_cache,
+                                        );
+                                    })
+                                    .clicked()
+                                {
+                                    self.selected = ElfSelected::ProgramHeader(i);
+                                }
+                                prog_header_tile
+                                    .set_selected(self.selected == ElfSelected::ProgramHeader(i));
+                                ui.add_space(SIDE_SEG_MARGIN as f32);
                             }
-                            prog_header_tile
-                                .set_selected(self.selected == ElfSelected::ProgramHeader(i));
-                            ui.add_space(SIDE_SEG_MARGIN as f32);
                         }
-                    }
 
-                    group_separator(ui, "Other sections");
-                    for i in 0..self.binary.section_header_table.len() {
-                        let may_sec_header_tile = &mut self.tiles_section_headers[i];
-                        let sec_header = &self.binary.section_header_table[i];
+                        group_separator(ui, "Other sections");
+                        for i in 0..self.binary.section_header_table.len() {
+                            let may_sec_header_tile = &mut self.tiles_section_headers[i];
+                            let sec_header = &self.binary.section_header_table[i];
 
-                        if let Some(sec_header_tile) = may_sec_header_tile {
-                            if sec_header_tile
-                                .show(ui, |ui| {
-                                    ui.label(&format!("type: {}", sec_header.s_type));
+                            if let Some(sec_header_tile) = may_sec_header_tile {
+                                if sec_header_tile
+                                    .show(ui, |ui| {
+                                        ui.label(&format!("type: {}", sec_header.s_type));
 
-                                    let sec_header_seg_info = &self.info_cache.sec_headers[i];
-                                    let track_size = track_size(ui);
-                                    view::size_bar(
-                                        ui,
-                                        BAR_LABEL_FILE,
-                                        Some(&vec![sec_header_seg_info.file]),
-                                        None,
-                                        self.binary.size as u64,
-                                        view::BAR_FILE_COLOR,
-                                        track_size,
-                                    );
+                                        let sec_header_seg_info = &self.info_cache.sec_headers[i];
+                                        let track_size = track_size(ui);
+                                        view::size_bar(
+                                            ui,
+                                            BAR_LABEL_FILE,
+                                            Some(&vec![sec_header_seg_info.file]),
+                                            None,
+                                            self.binary.size as u64,
+                                            view::BAR_FILE_COLOR,
+                                            track_size,
+                                        );
 
-                                    let mem: Option<&[(u64, u64)]> =
-                                        if sec_header_seg_info.mem.used_total > 0 {
-                                            Some(&sec_header_seg_info.mem.used)
-                                        } else {
-                                            None
-                                        };
-                                    view::size_bar(
-                                        ui,
-                                        BAR_LABEL_MEM,
-                                        mem,
-                                        None,
-                                        self.info_cache.len as u64,
-                                        view::BAR_MEM_COLOR,
-                                        track_size,
-                                    );
-                                })
-                                .clicked()
-                            {
-                                self.selected = ElfSelected::SectionHeader(i);
+                                        let mem: Option<&[(u64, u64)]> =
+                                            if sec_header_seg_info.mem.used_total > 0 {
+                                                Some(&sec_header_seg_info.mem.used)
+                                            } else {
+                                                None
+                                            };
+                                        view::size_bar(
+                                            ui,
+                                            BAR_LABEL_MEM,
+                                            mem,
+                                            None,
+                                            self.info_cache.len as u64,
+                                            view::BAR_MEM_COLOR,
+                                            track_size,
+                                        );
+                                    })
+                                    .clicked()
+                                {
+                                    self.selected = ElfSelected::SectionHeader(i);
+                                }
+                                sec_header_tile
+                                    .set_selected(self.selected == ElfSelected::SectionHeader(i));
+                                ui.add_space(SIDE_SEG_MARGIN as f32);
                             }
-                            sec_header_tile
-                                .set_selected(self.selected == ElfSelected::SectionHeader(i));
-                            ui.add_space(SIDE_SEG_MARGIN as f32);
                         }
-                    }
-                });
+                    });
             });
 
         egui::CentralPanel::default().show(ui, |ui| {});
@@ -640,11 +648,20 @@ fn nested_row(
 ) {
     ui.horizontal(|ui| {
         ui.add_space(indent);
-        ui.label(RichText::new(name).font(FontId::monospace(view::BAR_FONT_SIZE)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // right to left, so mem comes first
             size_cell(ui, mem.0, mem.1);
             size_cell(ui, file.0, file.1);
+
+            // the name gets whatever width is left
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(name).font(FontId::monospace(view::BAR_FONT_SIZE)),
+                    )
+                    .truncate(),
+                );
+            });
         });
     });
 

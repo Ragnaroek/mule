@@ -8,11 +8,12 @@ run:
     trunk serve -p 9000 --features web
 
 build-release:
+    rm -rf dist/
     trunk build --release --features web
     for f in dist/*_bg.wasm; do \
         wasm-opt -Os \
             "$f" -o "$f.tmp" && mv "$f.tmp" "$f" || exit 1; \
     done
 
-serve-release:
+serve-release: build-release
     miniserve ./dist
